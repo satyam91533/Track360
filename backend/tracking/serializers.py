@@ -85,6 +85,8 @@ class AlertEventSerializer(serializers.ModelSerializer):
 
 
 class AlertPreferenceSerializer(serializers.ModelSerializer):
+    speed_limit_kph = serializers.IntegerField(min_value=10, max_value=300)
+
     class Meta:
         model = AlertPreference
         fields = ["speed_limit_kph", "enabled", "updated_at"]
