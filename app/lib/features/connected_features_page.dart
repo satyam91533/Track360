@@ -4,6 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import '../api/track360_api.dart';
+import 'friends_live_map_page.dart';
 
 class ConnectedFeaturesPage extends StatefulWidget {
   const ConnectedFeaturesPage({super.key});
@@ -224,6 +225,13 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
         subtitle: const Text('Remote features use your signed-in Track360 account. Sharing is permission-based and can be revoked.'),
         trailing: IconButton(onPressed: _sendCurrentLocation, icon: const Icon(Icons.my_location), tooltip: 'Send current location'),
       )),
+      OutlinedButton.icon(
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => FriendsLiveMapPage(shares: shares),
+        )),
+        icon: const Icon(Icons.people_alt_outlined),
+        label: const Text('Show all friends on live map'),
+      ),
       if (message.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 8),
         child: Text(message, style: const TextStyle(color: Colors.blueGrey))),
       _section('People sharing', Icons.people, [
