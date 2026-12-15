@@ -2,37 +2,39 @@
 
 Track360 is a privacy-first GPS and vehicle tracking project, starting in India.
 
-## Planned platforms
-- Android and iOS mobile apps
-- Windows desktop app
-- Web build for browser access
+## Platforms and technology
+- Flutter client: Android first; iOS, Windows and Web platform folders can be generated.
+- Django REST API with JWT authentication.
+- PostgreSQL in deployment; SQLite for local development.
+- OpenStreetMap map tiles in the current mobile client.
+- Device integration is protocol-based and requires a compatible GPS tracker with SIM/data.
 
-## Product scope
-- Consent-based live phone location sharing
-- Compatible GPS hardware tracker integration for bikes, cars and fleets
-- Live map with current route trail
-- Saved trip history, date filtering and route playback
-- Geofence, overspeed and device-offline alerts
-- Free tier with ads and optional Premium subscription
+## Implemented in the repository
+- Android Flutter client with Home, Live Map, Vehicles, History and More navigation.
+- Phone GPS permission and foreground live-location stream.
+- User-started trip recording with a route polyline.
+- Locally saved trip history, route preview, distance/duration and trip deletion.
+- Django API foundation: account registration/JWT login, vehicles, trips and route points, latest location, consent-based share invitations (accept/revoke), geofences and authenticated GPS device ingestion.
+- GitHub Actions Android APK build workflow.
 
-## Technology direction
-- **Client:** Flutter
-- **Backend:** Django + Django REST Framework
-- **Database:** PostgreSQL
-- **Live updates:** WebSockets
-- **Maps:** OpenStreetMap by default; Google Maps as an optional provider
-- **Notifications:** Firebase Cloud Messaging (to be configured)
+## Still being completed / not production-ready
+- Background location service and persistent notification.
+- Flutter-to-backend API integration and real-time updates.
+- Date filters and route playback.
+- Vehicle tracker provisioning and testing against actual tracker models/protocols.
+- Geofence/overspeed/offline notifications, push notification setup.
+- Ads, premium billing, Google Maps provider, privacy/account deletion flows.
+- iOS and Windows packaging, signing and store publishing.
+- Security, load, battery and physical-device testing.
 
-## Important tracking requirements
-A phone can share its location only after the user grants the required permissions and starts sharing. Tracking a vehicle independently of a phone requires a compatible GPS tracker installed in that vehicle, with a working SIM/data connection and supported device protocol. Track360 will not enable covert tracking.
+## Privacy and hardware requirements
+A phone shares its location only after the user grants OS permissions and explicitly starts tracking. Another person's location is visible only after that person accepts a share invitation; the owner can revoke it. Independent vehicle tracking requires a compatible powered GPS tracker and active SIM/data service. Track360 is not designed for covert tracking.
 
-## Repository layout (planned)
-- `app/` — Flutter client
-- `backend/` — Django API and realtime services
-- `docs/` — product and engineering documentation
+## API local setup
+See [backend/README.md](backend/README.md). For local development, install Python dependencies in backend/, run migrations, create a superuser and start Django.
 
-## Development status
-**Stage 0 — repository and product foundation.** Live GPS, hardware integrations, accounts, alerts, payments and production deployment are not yet implemented.
+## Android APK
+The latest build status and downloadable artifact (when a run succeeds) are available from [GitHub Actions](https://github.com/satyam91533/Track360/actions/workflows/android-apk.yml).
 
-## Local setup
-Flutter and Python/Django setup instructions will be added as the application scaffold is committed. Start with the [official Flutter project guide](https://docs.flutter.dev/reference/create-new-app).
+## Important
+The current repository is an active development build, not a finished production tracking service. Do not use it for safety-critical or commercial fleet monitoring until background operation, server integration, hardware compatibility and security testing are complete.
