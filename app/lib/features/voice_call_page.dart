@@ -62,6 +62,7 @@ class _VoiceCallPageState extends State<VoiceCallPage> {
         'audio': true,
         'video': false,
       });
+      await Helper.setSpeakerphoneOn(true);
       peerConnection = await createPeerConnection({
         'iceServers': [
           {'urls': 'stun:stun.l.google.com:19302'},
