@@ -25,7 +25,7 @@ class _FriendsLiveMapPageState extends State<FriendsLiveMapPage> {
 
   List<Map<String, dynamic>> get friends => widget.shares
       .whereType<Map>()
-      .where((s) => s['viewer']?.toString() == currentUserId.toString() &&
+      .where((s) => s['viewer']?.toString() == widget.currentUserId.toString() &&
           s['accepted_at'] != null && s['revoked_at'] == null)
       .map((s) => Map<String, dynamic>.from(s))
       .toList();
