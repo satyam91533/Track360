@@ -44,6 +44,10 @@ class LocationShareSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"viewer_username": "Enter the invited person's Track360 username."})
         return attrs
 
+    def create(self, validated_data):
+        validated_data.pop("viewer_username", None)
+        return super().create(validated_data)
+
 class GeofenceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Geofence
