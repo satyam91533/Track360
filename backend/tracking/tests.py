@@ -65,3 +65,32 @@ class Track360ApiTests(APITestCase):
         self.client.force_authenticate(self.viewer)
         denied_again = self.client.get(f"/api/shares/{share.id}/location/")
         self.assertEqual(denied_again.status_code, status.HTTP_403_FORBIDDEN)
+
+
+    def test_geofence_and_overspeed_alerts_are_created_from_location(self):
+        from .models import Geofence, AlertEvent
+        self.client.force_authenticate(self.owner)
+        Geofence.objects.create(
+            owner=self.owner, name="Home", latitude=26.8025, longitude=84.5160,
+            radius_m=200, enabled=True
+        )
+        response = self.client.post("/api/location/", {
+            "latitude": 26.8025, "longitude": 84.5160,
+            "accuracy_m": 5, "speed_mps": 30
+        }, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        kinds = set(AlertEvent.objects.filter(owner=self.owner).values_list("kind", flat=True))
+        self.assertIn("geofence_enter", kinds)
+        self.assertIn("overspeed", kinds)
+
+    def test_alert_preferences_are_private_to_signed_in_user(self):
+        self.client.force_authenticate(self.owner)
+        saved = self.client.patch("/api/alerts/preferences/", {
+            "speed_limit_kph": 60, "enabled": True
+        }, format="json")
+        self.assertEqual(saved.status_code, status.HTTP_200_OK)
+        self.assertEqual(saved.data["speed_limit_kph"], 60)
+        self.client.force_authenticate(self.viewer)
+        other = self.client.get("/api/alerts/preferences/")
+        self.assertEqual(other.status_code, status.HTTP_200_OK)
+        self.assertEqual(other.data["speed_limit_kph"], 80)
