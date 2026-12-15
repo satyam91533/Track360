@@ -58,7 +58,9 @@ jobs:
 
       - name: Build release APK
         working-directory: app
-        run: flutter build apk --release -v
+        env:
+          TRACK360_API_BASE_URL: ${{ secrets.TRACK360_API_BASE_URL }}
+        run: flutter build apk --release -v --dart-define=TRACK360_API_BASE_URL="$TRACK360_API_BASE_URL"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
