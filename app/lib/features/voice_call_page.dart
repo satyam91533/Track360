@@ -83,7 +83,7 @@ class _VoiceCallPageState extends State<VoiceCallPage> {
         if (!mounted) return;
         setState(() {
           callStatus = state.toString().split('.').last;
-          connecting = state != RTCPeerConnectionState.RTCPeerConnectionStateConnected;
+          connecting = !state.toString().toLowerCase().contains('connected');
         });
       };
 
@@ -154,7 +154,8 @@ class _VoiceCallPageState extends State<VoiceCallPage> {
               candidateData['sdpMid']?.toString(),
               (candidateData['sdpMLineIndex'] as num?)?.toInt(),
             );
-            if (peerConnection?.getRemoteDescription() == null) {
+            final remoteDescription = await peerConnection?.getRemoteDescription();
+            if (remoteDescription == null) {
               pendingCandidates.add(candidate);
             } else {
               await peerConnection?.addCandidate(candidate);
