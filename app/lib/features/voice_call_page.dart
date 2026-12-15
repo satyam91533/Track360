@@ -85,7 +85,7 @@ class _VoiceCallPageState extends State<VoiceCallPage> {
         if (!mounted) return;
         setState(() {
           callStatus = state.toString().split('.').last;
-          connecting = !state.toString().toLowerCase().contains('connected');
+          connecting = !state.toString().toLowerCase().endsWith('stateconnected');
         });
       };
 
