@@ -356,6 +356,8 @@ class SharedLiveMapPage extends StatefulWidget {
 class _SharedLiveMapPageState extends State<SharedLiveMapPage> {
   final api = Track360Api.instance;
   Timer? timer;
+  final MapController mapController = MapController();
+  bool fetching = false;
   LatLng? location;
   DateTime? updatedAt;
   String status = 'Connecting to shared location…';
@@ -375,24 +377,30 @@ class _SharedLiveMapPageState extends State<SharedLiveMapPage> {
   }
 
   Future<void> _loadLocation() async {
+    if (fetching) return;
+    fetching = true;
     try {
       final result = await api.getSharedLocation(widget.shareId);
       if (!mounted) return;
+      final nextLocation = LatLng(
+        (result['latitude'] as num).toDouble(),
+        (result['longitude'] as num).toDouble(),
+      );
       setState(() {
-        location = LatLng(
-          (result['latitude'] as num).toDouble(),
-          (result['longitude'] as num).toDouble(),
-        );
+        location = nextLocation;
         updatedAt = DateTime.tryParse(result['recorded_at'].toString())?.toLocal();
         status = 'Refreshing every 5 seconds';
         loading = false;
       });
+      mapController.move(nextLocation, 16);
     } catch (e) {
       if (!mounted) return;
       setState(() {
         status = e.toString().replaceFirst('Exception: ', '');
         loading = false;
       });
+    } finally {
+      fetching = false;
     }
   }
 
@@ -403,6 +411,7 @@ class _SharedLiveMapPageState extends State<SharedLiveMapPage> {
       appBar: AppBar(title: const Text('Shared live location')),
       body: Column(children: [
         Expanded(child: FlutterMap(
+          mapController: mapController,
           options: MapOptions(initialCenter: center, initialZoom: location == null ? 5 : 16),
           children: [
             TileLayer(
