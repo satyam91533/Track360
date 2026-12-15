@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
@@ -409,7 +410,7 @@ class _TrackHomeState extends State<TrackHome> {
       margin: const pw.EdgeInsets.all(28),
       header: (context) => pw.Container(
         padding: const pw.EdgeInsets.only(bottom: 10),
-        decoration: const pw.BoxDecoration(
+        decoration: pw.BoxDecoration(
           border: pw.Border(bottom: pw.BorderSide(color: PdfColors.blue, width: 1.5)),
         ),
         child: pw.Row(
@@ -423,19 +424,19 @@ class _TrackHomeState extends State<TrackHome> {
       footer: (context) => pw.Container(
         alignment: pw.Alignment.centerRight,
         margin: const pw.EdgeInsets.only(top: 10),
-        child: pw.Text('Page ${context.pageNumber} of ${context.pagesCount}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey)),
+        child: pw.Text('Page ${context.pageNumber} of ${context.pagesCount}', style: pw.TextStyle(fontSize: 9, color: PdfColors.grey)),
       ),
       build: (context) => [
         pw.SizedBox(height: 16),
         pw.Text('Journey History', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
         pw.SizedBox(height: 5),
-        pw.Text('Generated: ${dateText(generatedAt)}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+        pw.Text('Generated: ${dateText(generatedAt)}', style: pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
         pw.SizedBox(height: 12),
         pw.Text('Total journeys: ${history.length}', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
         pw.SizedBox(height: 10),
         pw.TableHelper.fromTextArray(
           headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 8),
-          headerDecoration: const pw.BoxDecoration(color: PdfColors.blue900),
+          headerDecoration: pw.BoxDecoration(color: PdfColors.blue900),
           cellStyle: const pw.TextStyle(fontSize: 7.5),
           cellPadding: const pw.EdgeInsets.all(5),
           border: pw.TableBorder.all(color: PdfColors.grey400, width: .5),
@@ -453,7 +454,7 @@ class _TrackHomeState extends State<TrackHome> {
           ],
         ),
         pw.SizedBox(height: 14),
-        pw.Text('Note: This report contains trip summaries saved on this device. GPS route points are available inside the app under Trip History.', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+        pw.Text('Note: This report contains trip summaries saved on this device. GPS route points are available inside the app under Trip History.', style: pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
       ],
     ));
     await Printing.layoutPdf(
