@@ -12,7 +12,7 @@ class Vehicle(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-        unique_together = [("owner", "registration_number")]
+        constraints = [models.UniqueConstraint(fields=["owner", "registration_number"], condition=~models.Q(registration_number=""), name="uniq_owner_vehicle_registration")]
 
     def __str__(self):
         return self.name
