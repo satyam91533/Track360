@@ -10,6 +10,20 @@ void main() => runApp(const Track360App());
 
 const brand = Color(0xFF155EEF);
 const historyKey = 'track360_trip_history_v1';
+const vehiclesKey = 'track360_vehicles_v1';
+
+class VehicleInfo {
+  const VehicleInfo({required this.id, required this.name, required this.registration, required this.type});
+  final String id;
+  final String name;
+  final String registration;
+  final String type;
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'registration': registration, 'type': type};
+  factory VehicleInfo.fromJson(Map<String, dynamic> json) => VehicleInfo(
+    id: json['id'] as String, name: json['name'] as String,
+    registration: json['registration'] as String? ?? '', type: json['type'] as String? ?? 'Bike',
+  );
+}
 
 class TrackPoint {
   const TrackPoint(this.lat, this.lng, this.time);
@@ -76,6 +90,7 @@ class _TrackHomeState extends State<TrackHome> {
   Trip? activeTrip;
   DateTime? historyDate;
   final List<Trip> trips = [];
+  final List<VehicleInfo> vehicles = [];
   final MapController mapController = MapController();
 
   @override
@@ -90,6 +105,11 @@ class _TrackHomeState extends State<TrackHome> {
       if (raw != null) {
         final decoded = jsonDecode(raw) as List;
         trips.addAll(decoded.map((e) => Trip.fromJson(Map<String, dynamic>.from(e))));
+      }
+      final savedVehicles = prefs.getString(vehiclesKey);
+      if (savedVehicles != null) {
+        final decodedVehicles = jsonDecode(savedVehicles) as List;
+        vehicles.addAll(decodedVehicles.map((e) => VehicleInfo.fromJson(Map<String, dynamic>.from(e))));
       }
     } catch (_) { status = 'Could not read saved trip history'; }
     if (mounted) setState(() => loading = false);
@@ -262,12 +282,76 @@ class _TrackHomeState extends State<TrackHome> {
     ]);
   }
 
+  Future<void> _addVehicle() async {
+    final nameController = TextEditingController();
+    final registrationController = TextEditingController();
+    String type = 'Bike';
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(builder: (context, dialogSetState) => AlertDialog(
+        title: const Text('Add a vehicle'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: nameController, textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Vehicle name', hintText: 'My bike')),
+          const SizedBox(height: 10),
+          TextField(controller: registrationController, textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(labelText: 'Registration number (optional)')),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            value: type,
+            decoration: const InputDecoration(labelText: 'Vehicle type'),
+            items: const ['Bike', 'Car', 'Truck', 'Other'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+            onChanged: (v) => dialogSetState(() => type = v ?? 'Bike'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save vehicle')),
+        ],
+      )),
+    );
+    final name = nameController.text.trim();
+    final registration = registrationController.text.trim().toUpperCase();
+    nameController.dispose();
+    registrationController.dispose();
+    if (accepted == true && name.isNotEmpty) {
+      final vehicle = VehicleInfo(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        name: name, registration: registration, type: type,
+      );
+      setState(() => vehicles.insert(0, vehicle));
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(vehiclesKey, jsonEncode(vehicles.map((v) => v.toJson()).toList()));
+    }
+  }
+
+  Future<void> _deleteVehicle(VehicleInfo vehicle) async {
+    setState(() => vehicles.removeWhere((v) => v.id == vehicle.id));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(vehiclesKey, jsonEncode(vehicles.map((v) => v.toJson()).toList()));
+  }
+
   Widget _vehiclesPage() => ListView(padding: const EdgeInsets.all(18), children: [
-    const Text('My Vehicles', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-    const SizedBox(height: 8), const Card(child: ListTile(leading: Icon(Icons.two_wheeler, color: brand),
-      title: Text('Vehicle tracking setup'), subtitle: Text('Add a compatible GPS tracker to monitor a vehicle independently of your phone.'))),
-    const Card(child: ListTile(leading: Icon(Icons.sim_card), title: Text('GPS device required'),
-      subtitle: Text('A supported tracker, active SIM/data connection and device protocol are required. Hardware pairing is not connected yet.'))),
+    Row(children: [
+      const Expanded(child: Text('My Vehicles', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800))),
+      FilledButton.icon(onPressed: _addVehicle, icon: const Icon(Icons.add), label: const Text('Add')),
+    ]),
+    const SizedBox(height: 10),
+    if (vehicles.isEmpty)
+      const Card(child: ListTile(leading: Icon(Icons.directions_car, color: brand),
+        title: Text('No vehicles added'), subtitle: Text('Add your bike, car or other vehicle to organise tracking.')))
+    else ...vehicles.map((vehicle) => Card(child: ListTile(
+      leading: CircleAvatar(child: Icon(vehicle.type == 'Bike' ? Icons.two_wheeler : Icons.directions_car)),
+      title: Text(vehicle.name),
+      subtitle: Text(vehicle.registration.isEmpty ? vehicle.type : '${vehicle.type} • ${vehicle.registration}'),
+      trailing: PopupMenuButton<String>(
+        onSelected: (value) { if (value == 'delete') _deleteVehicle(vehicle); },
+        itemBuilder: (_) => const [PopupMenuItem(value: 'delete', child: Text('Delete vehicle'))],
+      ),
+    ))),
+    const SizedBox(height: 10),
+    const Card(child: ListTile(leading: Icon(Icons.sim_card), title: Text('Independent vehicle tracking'),
+      subtitle: Text('A compatible GPS tracker with active SIM/data is needed to see a vehicle when your phone is not with it. Device pairing will be connected in the next integration stage.'))),
   ]);
 
   Future<void> _chooseHistoryDate() async {
