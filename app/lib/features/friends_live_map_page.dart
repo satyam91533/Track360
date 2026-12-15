@@ -5,8 +5,9 @@ import 'package:latlong2/latlong.dart';
 import '../api/track360_api.dart';
 
 class FriendsLiveMapPage extends StatefulWidget {
-  const FriendsLiveMapPage({super.key, required this.shares});
+  const FriendsLiveMapPage({super.key, required this.shares, required this.currentUserId});
   final List<dynamic> shares;
+  final int currentUserId;
 
   @override
   State<FriendsLiveMapPage> createState() => _FriendsLiveMapPageState();
@@ -24,7 +25,7 @@ class _FriendsLiveMapPageState extends State<FriendsLiveMapPage> {
 
   List<Map<String, dynamic>> get friends => widget.shares
       .whereType<Map>()
-      .where((s) => s['viewer']?.toString().isNotEmpty == true &&
+      .where((s) => s['viewer']?.toString() == currentUserId.toString() &&
           s['accepted_at'] != null && s['revoked_at'] == null)
       .map((s) => Map<String, dynamic>.from(s))
       .toList();
