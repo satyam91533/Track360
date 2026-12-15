@@ -11,9 +11,10 @@ Track360 is a privacy-first GPS and vehicle tracking project, starting in India.
 
 ## Implemented in the repository
 - Android Flutter client with Home, Live Map, Vehicles, History and More navigation.
-- Phone GPS permission and foreground live-location stream.
-- User-started trip recording with a route polyline.
-- Locally saved trip history, route preview, distance/duration and trip deletion.
+- Phone GPS permission and user-started location stream with Android foreground notification configuration for screen-off tracking.
+- User-started trip recording with a route polyline and saved trip history.
+- Date-filtered trip history, route preview with interactive playback, distance/duration and trip deletion.
+- Local vehicle list with add/delete and registration details.
 - Django API foundation: account registration/JWT login, vehicles, trips and route points, latest location, consent-based share invitations (accept/revoke), geofences and authenticated GPS device ingestion.
 - GitHub Actions Android APK build workflow.
 
