@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework import generics
 from .serializers import RegisterSerializer
 from .models import Vehicle, Trip, RoutePoint, LocationShare, Geofence, LocationPing, TrackerDevice
+from .alert_service import evaluate_location
 from .serializers import VehicleSerializer, TripSerializer, RoutePointSerializer, LocationShareSerializer, GeofenceSerializer, LocationPingSerializer
 
 User = get_user_model()
@@ -116,6 +117,7 @@ def latest_location(request):
     serializer = LocationPingSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     ping = serializer.save(owner=request.user)
+    evaluate_location(ping)
     return Response({"id": ping.id, "recorded_at": ping.recorded_at}, status=201)
 
 @api_view(["GET"])
@@ -143,6 +145,7 @@ def device_ingest(request):
     serializer = LocationPingSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     ping = serializer.save(owner=device.vehicle.owner, vehicle=device.vehicle)
+    evaluate_location(ping)
     device.last_latitude = ping.latitude
     device.last_longitude = ping.longitude
     device.last_seen = timezone.now()
