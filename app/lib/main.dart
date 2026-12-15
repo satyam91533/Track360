@@ -289,7 +289,7 @@ class _TrackHomeState extends State<TrackHome> {
     else ...trips.take(3).map(_tripTile),
     const SizedBox(height: 12),
     const Card(child: ListTile(leading: Icon(Icons.privacy_tip_outlined, color: brand),
-      title: Text('Privacy first'), subtitle: Text('This version records only your own location on this device. You control when tracking starts and stops.'))),
+      title: Text('Privacy first'), subtitle: Text('Tracking starts only when you choose. If connected to an account, GPS updates sync while tracking is active; another person can view them only after you accept sharing.'))),
   ]);
 
   Widget _statCard(String label, String value, IconData icon) => Card(child: Padding(padding: const EdgeInsets.all(15),
@@ -632,7 +632,7 @@ class _TrackHomeState extends State<TrackHome> {
     const Card(child: ListTile(leading: Icon(Icons.workspace_premium), title: Text('Premium & Ads'),
       subtitle: Text('Plan and monetization options are being prepared. Billing and ad delivery are not active until provider accounts are configured.'))),
     const Card(child: ListTile(leading: Icon(Icons.settings), title: Text('Settings & privacy'),
-      subtitle: Text('Location permission is requested only when you start tracking. Saved trip data stays on this device in this build.'))),
+      subtitle: Text('Location permission is requested when you start tracking. Trip history is stored locally; signed-in GPS updates are synced while tracking is active. You can revoke sharing invitations.'))),
     Card(child: ListTile(leading: const Icon(Icons.gps_fixed), title: const Text('GPS permission settings'),
       onTap: () => Geolocator.openAppSettings())),
   ]);
