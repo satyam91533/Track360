@@ -16,6 +16,7 @@ if manifest.exists():
         ("android.permission.FOREGROUND_SERVICE", None),
         ("android.permission.FOREGROUND_SERVICE_LOCATION", None),
         ("android.permission.WAKE_LOCK", None),
+        ("android.permission.RECORD_AUDIO", None),
     ]
     existing = {node.get(android + "name") for node in root.findall("uses-permission")}
     for name, _ in wanted:
@@ -34,6 +35,12 @@ if plist.exists():
 \t<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 \t<string>Track360 uses location only for tracking features you explicitly start.</string>
 """
+    if "NSMicrophoneUsageDescription" not in content:
+        microphone = """
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Track360 uses the microphone only when you start or answer an internet voice call.</string>
+"""
+        content = content.replace("</dict>", microphone + "</dict>")
     if "NSLocationWhenInUseUsageDescription" not in content:
         content = content.replace("</dict>", additions + "</dict>")
     if "<key>UIBackgroundModes</key>" not in content:
