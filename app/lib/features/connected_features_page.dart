@@ -227,7 +227,7 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
       )),
       OutlinedButton.icon(
         onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => FriendsLiveMapPage(shares: shares),
+          builder: (_) => FriendsLiveMapPage(shares: shares, currentUserId: currentUserId ?? -1),
         )),
         icon: const Icon(Icons.people_alt_outlined),
         label: const Text('Show all friends on live map'),
