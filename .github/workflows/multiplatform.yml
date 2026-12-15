@@ -31,7 +31,9 @@ jobs:
         run: flutter analyze
       - name: Build Windows
         working-directory: app
-        run: flutter build windows --release
+        env:
+          TRACK360_API_BASE_URL: ${{ secrets.TRACK360_API_BASE_URL }}
+        run: flutter build windows --release --dart-define=TRACK360_API_BASE_URL="$TRACK360_API_BASE_URL"
       - uses: actions/upload-artifact@v4
         with:
           name: Track360-Windows
