@@ -24,9 +24,11 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Generate Android and other platform folders
+      - name: Regenerate modern Android platform files
         working-directory: app
-        run: flutter create . --platforms=android,ios,web,windows --project-name track360
+        run: |
+          rm -rf android
+          flutter create . --platforms=android,ios,web,windows --project-name track360 --org com.track360
 
       - name: Configure location and internet permissions
         run: python scripts/configure_platforms.py
