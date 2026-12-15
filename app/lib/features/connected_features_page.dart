@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import '../api/track360_api.dart';
 import 'friends_live_map_page.dart';
+import 'voice_call_page.dart';
 
 class ConnectedFeaturesPage extends StatefulWidget {
   const ConnectedFeaturesPage({super.key});
@@ -32,6 +33,9 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
   List<dynamic> shares = [];
   List<dynamic> fences = [];
   List<dynamic> alerts = [];
+  Timer? callPollTimer;
+  bool incomingDialogShowing = false;
+  final Set<int> handledIncomingCalls = <int>{};
 
   @override
   void initState() {
@@ -50,6 +54,7 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
     fenceLng.dispose();
     fenceRadius.dispose();
     speedLimit.dispose();
+    callPollTimer?.cancel();
     super.dispose();
   }
 
@@ -62,6 +67,7 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
     if (hasToken && mounted) {
       setState(() => signedIn = true);
       await _refresh();
+      _startCallPolling();
     }
   }
 
@@ -86,6 +92,7 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
       }
       if (mounted) setState(() => signedIn = true);
       await _refresh();
+      _startCallPolling();
     }, 'Connected to Track360 server.');
   }
 
@@ -130,6 +137,131 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
       );
     }, 'Your current location was sent to your Track360 account.');
     await _refresh();
+  }
+
+
+
+  void _startCallPolling() {
+    callPollTimer?.cancel();
+    callPollTimer = Timer.periodic(const Duration(seconds: 3), (_) => _pollIncomingCalls());
+    _pollIncomingCalls();
+  }
+
+  Future<void> _pollIncomingCalls() async {
+    if (!signedIn || incomingDialogShowing || !mounted) return;
+    try {
+      final calls = await api.getCallInvitations();
+      final myId = currentUserId ?? await api.currentUserId;
+      if (myId == null || !mounted) return;
+      for (final raw in calls) {
+        if (raw is! Map) continue;
+        final call = Map<String, dynamic>.from(raw);
+        final id = int.tryParse(call['id'].toString());
+        final calleeId = int.tryParse(call['callee_id'].toString());
+        final expires = DateTime.tryParse(call['expires_at'].toString());
+        if (id == null || calleeId != myId || call['status'] != 'pending' ||
+            handledIncomingCalls.contains(id) || expires == null ||
+            !expires.isAfter(DateTime.now().toUtc())) continue;
+        handledIncomingCalls.add(id);
+        await _showIncomingCall(call);
+        break;
+      }
+    } catch (_) {
+      // A temporary network failure should not interrupt the connected-features screen.
+    }
+  }
+
+  Future<void> _showIncomingCall(Map<String, dynamic> call) async {
+    if (!mounted || incomingDialogShowing) return;
+    incomingDialogShowing = true;
+    final callerName = call['caller_username']?.toString() ?? 'Track360 friend';
+    final answer = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Incoming Track360 call'),
+        content: Text('$callerName is calling you.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Decline'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            icon: const Icon(Icons.call),
+            label: const Text('Accept'),
+          ),
+        ],
+      ),
+    );
+    incomingDialogShowing = false;
+    final id = int.tryParse(call['id'].toString());
+    final peerId = int.tryParse(call['caller_id'].toString());
+    if (id == null || peerId == null || !mounted) return;
+    try {
+      if (answer == true) {
+        await api.respondCallInvitation(id, 'accept');
+        if (!mounted) return;
+        await Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => VoiceCallPage(
+            invitationId: id,
+            roomId: call['room_id'].toString(),
+            peerId: peerId,
+            peerName: callerName,
+            isCaller: false,
+          ),
+        ));
+      } else {
+        await api.respondCallInvitation(id, 'reject');
+      }
+    } catch (e) {
+      if (mounted) setState(() => message = e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  Future<void> _startCall(int peerId, String peerName) async {
+    if (peerId <= 0) {
+      setState(() => message = 'Could not identify this friend account.');
+      return;
+    }
+    try {
+      final invite = await api.createCallInvitation(peerId);
+      final id = int.parse(invite['id'].toString());
+      final roomId = invite['room_id'].toString();
+      if (!mounted) return;
+      setState(() => message = 'Calling $peerName… waiting for them to answer.');
+      for (var attempt = 0; attempt < 30 && mounted; attempt++) {
+        await Future.delayed(const Duration(seconds: 2));
+        final calls = await api.getCallInvitations();
+        final current = calls.whereType<Map>().map((e) => Map<String, dynamic>.from(e))
+            .where((e) => e['id'].toString() == id.toString()).firstOrNull;
+        if (current == null) break;
+        final state = current['status']?.toString();
+        if (state == 'accepted') {
+          if (!mounted) return;
+          setState(() => message = 'Call accepted. Connecting…');
+          await Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => VoiceCallPage(
+              invitationId: id,
+              roomId: roomId,
+              peerId: peerId,
+              peerName: peerName,
+              isCaller: true,
+            ),
+          ));
+          if (mounted) setState(() => message = '');
+          return;
+        }
+        if (state == 'rejected' || state == 'ended') {
+          if (mounted) setState(() => message = '$peerName declined or ended the call.');
+          return;
+        }
+      }
+      try { await api.respondCallInvitation(id, 'end'); } catch (_) {}
+      if (mounted) setState(() => message = 'No answer from $peerName. Call ended.');
+    } catch (e) {
+      if (mounted) setState(() => message = e.toString().replaceFirst('Exception: ', ''));
+    }
   }
 
   Future<void> _createFence() async {
@@ -185,6 +317,7 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
         actions: [
           if (signedIn) IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
           if (signedIn) IconButton(onPressed: () async {
+            callPollTimer?.cancel();
             await api.signOut();
             if (mounted) setState(() { signedIn = false; message = 'Signed out.'; });
           }, icon: const Icon(Icons.logout)),
@@ -256,13 +389,24 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
             contentPadding: EdgeInsets.zero,
             title: Text('$owner → $invited'),
             subtitle: Text(revoked ? 'Revoked' : accepted ? 'Accepted' : 'Waiting for acceptance'),
-            trailing: Wrap(spacing: 4, children: [
+            trailing: Wrap(spacing: 2, children: [
               if (isIncoming && !accepted && !revoked) IconButton(icon: const Icon(Icons.check), tooltip: 'Accept invitation',
                 onPressed: () async { await _run(() => api.acceptShare(id), 'Invitation accepted.'); await _refresh(); }),
               if (isIncoming && accepted && !revoked) IconButton(icon: const Icon(Icons.location_on), tooltip: 'Open live shared map',
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => SharedLiveMapPage(shareId: id),
                 ))),
+              if (accepted && !revoked) IconButton(
+                icon: const Icon(Icons.call, color: Colors.green),
+                tooltip: 'Call friend over the internet',
+                onPressed: () {
+                  final ownerId = int.tryParse(item['owner'].toString());
+                  final viewerId = int.tryParse(item['viewer'].toString());
+                  final peerId = isIncoming ? ownerId : viewerId;
+                  final peerName = isIncoming ? owner.toString() : invited.toString();
+                  if (peerId != null) _startCall(peerId, peerName);
+                },
+              ),
               if (!isIncoming && !revoked) IconButton(icon: const Icon(Icons.block), tooltip: 'Revoke sharing',
                 onPressed: () async { await _run(() => api.revokeShare(id), 'Sharing revoked.'); await _refresh(); }),
             ]),
