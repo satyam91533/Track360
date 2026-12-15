@@ -12,7 +12,7 @@ Deploy the `backend/` directory as a Python web service. Use a persistent Postgr
 
 Run `python manage.py migrate`, create an admin account, and verify `/api/health/` over HTTPS. The Django admin is used to associate a tracker device with a vehicle and store the SHA-256 hash of its high-entropy token.
 
-## 2. Connect mobile builds
+If the Render web service is already created, add its deploy hook as the GitHub Actions secret `RENDER_DEPLOY_HOOK`. The backend workflow triggers that hook only after tests pass on pushes to `main`. If the secret is absent, deployment is skipped.\n\n## 2. Connect mobile builds
 
 Set the GitHub Actions repository secret `TRACK360_API_BASE_URL` to the API base ending in `/api`, for example `https://your-api-host.example/api`. The Android, iOS and Windows workflows pass this value into the Flutter build. If it is unset, the app intentionally shows that remote features are not configured.
 
