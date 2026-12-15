@@ -130,3 +130,29 @@ class Track360ApiTests(APITestCase):
         self.client.force_authenticate(self.viewer)
         response = self.client.get(f"/api/shares/{share.id}/location/")
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_voice_call_requires_accepted_active_friendship(self):
+        share = LocationShare.objects.create(
+            owner=self.owner, viewer=self.viewer,
+            accepted_at=timezone.now(),
+            expires_at=timezone.now() + timedelta(hours=12),
+        )
+        self.client.force_authenticate(self.owner)
+        allowed = self.client.get(f"/api/calls/authorize/?peer_id={self.viewer.id}")
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK)
+        self.assertTrue(allowed.data["allowed"])
+
+        share.revoked_at = timezone.now()
+        share.save(update_fields=["revoked_at"])
+        denied = self.client.get(f"/api/calls/authorize/?peer_id={self.viewer.id}")
+        self.assertEqual(denied.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_voice_call_rejects_unaccepted_friendship(self):
+        LocationShare.objects.create(
+            owner=self.owner, viewer=self.viewer,
+            expires_at=timezone.now() + timedelta(hours=12),
+        )
+        self.client.force_authenticate(self.owner)
+        response = self.client.get(f"/api/calls/authorize/?peer_id={self.viewer.id}")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
