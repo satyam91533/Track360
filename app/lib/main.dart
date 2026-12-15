@@ -416,13 +416,13 @@ class _TrackHomeState extends State<TrackHome> {
   ));
 
   void _showTrip(Trip trip) {
+    Timer? playbackTimer;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       builder: (ctx) {
         var playbackIndex = 0;
         var playing = false;
-        Timer? playbackTimer;
         return StatefulBuilder(builder: (ctx, setSheetState) {
           final visiblePoints = trip.points.take(playbackIndex + 1).map((p) => p.coordinate).toList();
           final currentPoint = trip.points.isEmpty ? null : trip.points[playbackIndex];
@@ -497,7 +497,7 @@ class _TrackHomeState extends State<TrackHome> {
           );
         });
       },
-    ).whenComplete(() {});
+    ).whenComplete(() => playbackTimer?.cancel());
   }
 
   Widget _morePage() => ListView(padding: const EdgeInsets.all(18), children: [
