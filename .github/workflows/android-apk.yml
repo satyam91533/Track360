@@ -9,6 +9,10 @@ on:
       - "scripts/**"
       - ".github/workflows/android-apk.yml"
 
+concurrency:
+  group: track360-android-apk
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
