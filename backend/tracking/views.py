@@ -1,0 +1,118 @@
+import hashlib
+import hmac
+import os
+from datetime import timedelta
+from django.contrib.auth import get_user_model
+from django.http import JsonResponse
+from django.utils import timezone
+from rest_framework import viewsets, status
+from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from .models import Vehicle, Trip, RoutePoint, LocationShare, Geofence, LocationPing, TrackerDevice
+from .serializers import VehicleSerializer, TripSerializer, RoutePointSerializer, LocationShareSerializer, GeofenceSerializer, LocationPingSerializer
+
+User = get_user_model()
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def health(request):
+    return JsonResponse({"ok": True, "service": "Track360 API", "time": timezone.now().isoformat()})
+
+class VehicleViewSet(viewsets.ModelViewSet):
+    serializer_class = VehicleSerializer
+    def get_queryset(self):
+        return Vehicle.objects.filter(owner=self.request.user)
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
+
+class TripViewSet(viewsets.ModelViewSet):
+    serializer_class = TripSerializer
+    def get_queryset(self):
+        return Trip.objects.filter(owner=self.request.user).prefetch_related("points")
+    def perform_create(self, serializer):
+        vehicle = serializer.validated_data.get("vehicle")
+        if vehicle and vehicle.owner_id != self.request.user.id:
+            raise PermissionError("Vehicle does not belong to this account")
+        serializer.save(owner=self.request.user)
+    @action(detail=True, methods=["post"])
+    def points(self, request, pk=None):
+        trip = self.get_object()
+        if not trip.is_recording:
+            return Response({"detail": "Trip is already closed."}, status=400)
+        payload = request.data if isinstance(request.data, list) else [request.data]
+        serializer = RoutePointSerializer(data=payload, many=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(trip=trip)
+        return Response(serializer.data, status=201)
+    @action(detail=True, methods=["post"])
+    def finish(self, request, pk=None):
+        trip = self.get_object()
+        trip.is_recording = False
+        trip.ended_at = timezone.now()
+        trip.distance_m = float(request.data.get("distance_m", trip.distance_m))
+        trip.save(update_fields=["is_recording", "ended_at", "distance_m"])
+        return Response(self.get_serializer(trip).data)
+
+class GeofenceViewSet(viewsets.ModelViewSet):
+    serializer_class = GeofenceSerializer
+    def get_queryset(self):
+        return Geofence.objects.filter(owner=self.request.user)
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
+
+class LocationShareViewSet(viewsets.ModelViewSet):
+    serializer_class = LocationShareSerializer
+    http_method_names = ["get", "post", "delete", "head", "options"]
+    def get_queryset(self):
+        return LocationShare.objects.filter(owner=self.request.user)
+    def perform_create(self, serializer):
+        viewer = serializer.validated_data["viewer"]
+        if viewer.id == self.request.user.id:
+            raise ValueError("You cannot share location with yourself.")
+        serializer.save(owner=self.request.user, expires_at=serializer.validated_data.get("expires_at", timezone.now() + timedelta(hours=24)))
+    @action(detail=True, methods=["post"])
+    def revoke(self, request, pk=None):
+        share = self.get_object()
+        share.revoked_at = timezone.now()
+        share.save(update_fields=["revoked_at"])
+        return Response({"revoked": True})
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def latest_location(request):
+    serializer = LocationPingSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    ping = serializer.save(owner=request.user)
+    return Response({"id": ping.id, "recorded_at": ping.recorded_at}, status=201)
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def my_latest_location(request):
+    ping = LocationPing.objects.filter(owner=request.user).first()
+    if not ping:
+        return Response({"detail": "No location has been shared."}, status=404)
+    return Response(LocationPingSerializer(ping).data)
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def device_ingest(request):
+    device_id = request.headers.get("X-Track360-Device")
+    token = request.headers.get("X-Track360-Token", "")
+    if not device_id or not token:
+        return Response({"detail": "Device credentials required."}, status=401)
+    try:
+        device = TrackerDevice.objects.select_related("vehicle__owner").get(device_id=device_id, is_active=True)
+    except TrackerDevice.DoesNotExist:
+        return Response({"detail": "Unknown device."}, status=401)
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    if not hmac.compare_digest(digest, device.token_hash):
+        return Response({"detail": "Invalid device credentials."}, status=401)
+    serializer = LocationPingSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    ping = serializer.save(owner=device.vehicle.owner, vehicle=device.vehicle)
+    device.last_latitude = ping.latitude
+    device.last_longitude = ping.longitude
+    device.last_seen = timezone.now()
+    device.save(update_fields=["last_latitude", "last_longitude", "last_seen"])
+    return Response({"accepted": True, "received_at": device.last_seen}, status=201)
