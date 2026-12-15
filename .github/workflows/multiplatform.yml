@@ -1,0 +1,69 @@
+name: Track360 iOS and Windows builds
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/multiplatform.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Windows platform files
+        working-directory: app
+        run: flutter create . --platforms=windows --project-name track360 --org com.track360
+      - name: Install packages
+        working-directory: app
+        run: flutter pub get
+      - name: Analyze Dart
+        working-directory: app
+        run: flutter analyze
+      - name: Build Windows
+        working-directory: app
+        run: flutter build windows --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Track360-Windows
+          path: app/build/windows/x64/runner/Release/
+          if-no-files-found: error
+          retention-days: 30
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate iOS platform files
+        working-directory: app
+        run: flutter create . --platforms=ios --project-name track360 --org com.track360
+      - name: Configure iOS location permissions
+        run: python scripts/configure_platforms.py
+      - name: Install packages
+        working-directory: app
+        run: flutter pub get
+      - name: Analyze Dart
+        working-directory: app
+        run: flutter analyze
+      - name: Build iOS without signing
+        working-directory: app
+        run: flutter build ios --release --no-codesign
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Track360-iOS-Unsigned
+          path: app/build/ios/iphoneos/Runner.app
+          if-no-files-found: error
+          retention-days: 30
