@@ -12,7 +12,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import generics
 from .serializers import RegisterSerializer
-from .models import Vehicle, Trip, RoutePoint, LocationShare, Geofence, LocationPing, TrackerDevice
+from .models import Vehicle, Trip, RoutePoint, LocationShare, Geofence, LocationPing, TrackerDevice, CallInvitation
 from .alert_service import evaluate_location
 from .serializers import VehicleSerializer, TripSerializer, RoutePointSerializer, LocationShareSerializer, GeofenceSerializer, LocationPingSerializer
 
@@ -177,3 +177,81 @@ def authorize_voice_call(request):
     if not allowed:
         return Response({"detail": "Voice calls are allowed only between friends with an accepted, active connection."}, status=403)
     return Response({"caller_id": request.user.id, "peer_id": peer_id, "allowed": True})
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def call_invitations(request):
+    """List this account's recent calls or create a short-lived friend call invite."""
+    if request.method == "GET":
+        calls = CallInvitation.objects.filter(
+            Q(caller=request.user) | Q(callee=request.user)
+        ).select_related("caller", "callee").order_by("-created_at")[:20]
+        return Response([{
+            "id": call.id,
+            "room_id": str(call.room_id),
+            "caller_id": call.caller_id,
+            "caller_username": call.caller.username,
+            "callee_id": call.callee_id,
+            "callee_username": call.callee.username,
+            "status": call.status,
+            "expires_at": call.expires_at,
+        } for call in calls])
+
+    try:
+        peer_id = int(request.data.get("peer_id"))
+    except (TypeError, ValueError):
+        return Response({"detail": "A valid peer_id is required."}, status=400)
+    if peer_id == request.user.id:
+        return Response({"detail": "You cannot call your own account."}, status=400)
+    now = timezone.now()
+    allowed = LocationShare.objects.filter(
+        Q(owner=request.user, viewer_id=peer_id) | Q(owner_id=peer_id, viewer=request.user),
+        accepted_at__isnull=False,
+        revoked_at__isnull=True,
+        expires_at__gt=now,
+    ).exists()
+    if not allowed:
+        return Response({"detail": "Calls are allowed only between friends with an accepted, active sharing connection."}, status=403)
+    try:
+        peer = User.objects.get(id=peer_id)
+    except User.DoesNotExist:
+        return Response({"detail": "Track360 friend not found."}, status=404)
+    CallInvitation.objects.filter(
+        caller=request.user, callee=peer, status="pending", expires_at__gt=now
+    ).update(status="ended")
+    invitation = CallInvitation.objects.create(
+        caller=request.user, callee=peer, expires_at=now + timedelta(seconds=60)
+    )
+    return Response({
+        "id": invitation.id,
+        "room_id": str(invitation.room_id),
+        "caller_id": invitation.caller_id,
+        "callee_id": invitation.callee_id,
+        "status": invitation.status,
+        "expires_at": invitation.expires_at,
+    }, status=201)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def respond_call_invitation(request, invitation_id):
+    try:
+        invitation = CallInvitation.objects.select_related("caller", "callee").get(id=invitation_id)
+    except CallInvitation.DoesNotExist:
+        return Response({"detail": "Call invitation not found."}, status=404)
+    if request.user.id not in (invitation.caller_id, invitation.callee_id):
+        return Response({"detail": "This call invitation does not belong to your account."}, status=403)
+    action_name = str(request.data.get("action", "")).lower()
+    if action_name in ("accept", "reject"):
+        if request.user.id != invitation.callee_id:
+            return Response({"detail": "Only the invited friend can answer this call."}, status=403)
+        if invitation.status != "pending" or invitation.expires_at <= timezone.now():
+            return Response({"detail": "This call invitation has expired or is no longer pending."}, status=410)
+        invitation.status = "accepted" if action_name == "accept" else "rejected"
+    elif action_name == "end":
+        invitation.status = "ended"
+    else:
+        return Response({"detail": "Action must be accept, reject or end."}, status=400)
+    invitation.save(update_fields=["status"])
+    return Response({"id": invitation.id, "room_id": str(invitation.room_id), "status": invitation.status})
+
