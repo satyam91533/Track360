@@ -1,1 +1,1 @@
-web: gunicorn track360.wsgi:application --chdir backend
+web: python manage.py migrate --run-syncdb && gunicorn track360.wsgi:application
