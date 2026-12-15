@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import '../api/track360_api.dart';
 
@@ -248,8 +251,10 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
             trailing: Wrap(spacing: 4, children: [
               if (isIncoming && !accepted && !revoked) IconButton(icon: const Icon(Icons.check), tooltip: 'Accept invitation',
                 onPressed: () async { await _run(() => api.acceptShare(id), 'Invitation accepted.'); await _refresh(); }),
-              if (isIncoming && accepted && !revoked) IconButton(icon: const Icon(Icons.location_on), tooltip: 'View shared location',
-                onPressed: () => _showSharedLocation(id)),
+              if (isIncoming && accepted && !revoked) IconButton(icon: const Icon(Icons.location_on), tooltip: 'Open live shared map',
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => SharedLiveMapPage(shareId: id),
+                ))),
               if (!isIncoming && !revoked) IconButton(icon: const Icon(Icons.block), tooltip: 'Revoke sharing',
                 onPressed: () async { await _run(() => api.revokeShare(id), 'Sharing revoked.'); await _refresh(); }),
             ]),
@@ -337,4 +342,101 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
       ]),
     ),
   );
+}
+
+
+class SharedLiveMapPage extends StatefulWidget {
+  const SharedLiveMapPage({super.key, required this.shareId});
+  final int shareId;
+
+  @override
+  State<SharedLiveMapPage> createState() => _SharedLiveMapPageState();
+}
+
+class _SharedLiveMapPageState extends State<SharedLiveMapPage> {
+  final api = Track360Api.instance;
+  Timer? timer;
+  LatLng? location;
+  DateTime? updatedAt;
+  String status = 'Connecting to shared location…';
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLocation();
+    timer = Timer.periodic(const Duration(seconds: 5), (_) => _loadLocation());
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadLocation() async {
+    try {
+      final result = await api.getSharedLocation(widget.shareId);
+      if (!mounted) return;
+      setState(() {
+        location = LatLng(
+          (result['latitude'] as num).toDouble(),
+          (result['longitude'] as num).toDouble(),
+        );
+        updatedAt = DateTime.tryParse(result['recorded_at'].toString())?.toLocal();
+        status = 'Refreshing every 5 seconds';
+        loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        status = e.toString().replaceFirst('Exception: ', '');
+        loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final center = location ?? const LatLng(20.5937, 78.9629);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Shared live location')),
+      body: Column(children: [
+        Expanded(child: FlutterMap(
+          options: MapOptions(initialCenter: center, initialZoom: location == null ? 5 : 16),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'com.track360.app',
+            ),
+            if (location != null) MarkerLayer(markers: [
+              Marker(
+                point: location!,
+                width: 48,
+                height: 48,
+                child: const Icon(Icons.location_on, color: Colors.red, size: 42),
+              ),
+            ]),
+          ],
+        )),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          color: Theme.of(context).colorScheme.surface,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.sync, color: Colors.green),
+              const SizedBox(width: 8),
+              Expanded(child: Text(status, style: const TextStyle(fontWeight: FontWeight.w600))),
+              IconButton(onPressed: _loadLocation, icon: const Icon(Icons.refresh)),
+            ]),
+            if (updatedAt != null) Text('Last GPS update: ${updatedAt!.toString()}'),
+            if (loading) const LinearProgressIndicator(),
+            const SizedBox(height: 4),
+            const Text('The owner must keep Track360 tracking active. Location access ends when the invitation is revoked or expires.'),
+          ]),
+        ),
+      ]),
+    );
+  }
 }
