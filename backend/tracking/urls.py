@@ -1,5 +1,6 @@
 from rest_framework.routers import DefaultRouter
 from django.urls import path, include
+from .alert_api import alerts, alert_preferences, acknowledge_alert
 from .views import VehicleViewSet, TripViewSet, GeofenceViewSet, LocationShareViewSet, latest_location, my_latest_location, device_ingest
 
 router = DefaultRouter()
@@ -13,4 +14,7 @@ urlpatterns = [
     path("location/", latest_location),
     path("location/latest/", my_latest_location),
     path("devices/ingest/", device_ingest),
+    path("alerts/", alerts),
+    path("alerts/preferences/", alert_preferences),
+    path("alerts/<int:alert_id>/acknowledge/", acknowledge_alert),
 ]
