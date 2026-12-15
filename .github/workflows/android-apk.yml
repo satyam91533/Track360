@@ -37,6 +37,14 @@ jobs:
         working-directory: app
         run: flutter pub get
 
+      - name: Inspect Android embedding and plugins
+        working-directory: app
+        run: |
+          echo "Generated MainActivity:"
+          find android/app/src/main -name 'MainActivity.*' -exec sh -c 'echo "--- $1"; cat "$1"' _ {} \;
+          echo "Legacy embedding references:"
+          grep -R -n -E 'io\\.flutter\\.app|PluginRegistry\\.Registrar' android "$HOME/.pub-cache/hosted/pub.dev" || true
+
       - name: Format Dart source
         working-directory: app
         run: dart format lib
