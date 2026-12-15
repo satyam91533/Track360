@@ -10,6 +10,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'features/connected_features_page.dart';
+import 'api/track360_api.dart';
 
 void main() => runApp(const Track360App());
 
@@ -89,6 +90,7 @@ class _TrackHomeState extends State<TrackHome> {
   int tab = 0;
   bool loading = true;
   bool tracking = false;
+  bool remoteSyncEnabled = false;
   String status = 'Ready to track';
   Position? current;
   StreamSubscription<Position>? positionSub;
@@ -144,6 +146,7 @@ class _TrackHomeState extends State<TrackHome> {
 
   Future<void> _start() async {
     if (!await _checkPermission()) return;
+    remoteSyncEnabled = Track360Api.instance.isConfigured && await Track360Api.instance.isSignedIn;
     try {
       final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high));
       final now = DateTime.now();
@@ -178,6 +181,15 @@ class _TrackHomeState extends State<TrackHome> {
       positionSub = Geolocator.getPositionStream(locationSettings: trackingSettings).listen((p) {
         if (!mounted || !tracking) return;
         current = p;
+        if (remoteSyncEnabled) {
+          unawaited(Track360Api.instance.submitLocation(
+            latitude: p.latitude,
+            longitude: p.longitude,
+            accuracy: p.accuracy,
+            speedMps: p.speed,
+            heading: p.heading,
+          ).catchError((_) {}));
+        }
         final point = TrackPoint(p.latitude, p.longitude, DateTime.now());
         if (activeTrip != null) {
           final last = activeTrip!.points.last;
