@@ -154,3 +154,26 @@ def device_ingest(request):
     device.offline_alerted_at = None
     device.save(update_fields=["last_latitude", "last_longitude", "last_seen", "offline_alerted_at"])
     return Response({"accepted": True, "received_at": device.last_seen}, status=201)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def authorize_voice_call(request):
+    """Authorize voice calls only between users with an accepted, active sharing relationship."""
+    peer_id = request.query_params.get("peer_id")
+    try:
+        peer_id = int(peer_id)
+    except (TypeError, ValueError):
+        return Response({"detail": "A valid peer_id is required."}, status=400)
+    if peer_id == request.user.id:
+        return Response({"detail": "You cannot call your own account."}, status=400)
+    now = timezone.now()
+    allowed = LocationShare.objects.filter(
+        Q(owner=request.user, viewer_id=peer_id) | Q(owner_id=peer_id, viewer=request.user),
+        accepted_at__isnull=False,
+        revoked_at__isnull=True,
+        expires_at__gt=now,
+    ).exists()
+    if not allowed:
+        return Response({"detail": "Voice calls are allowed only between friends with an accepted, active connection."}, status=403)
+    return Response({"caller_id": request.user.id, "peer_id": peer_id, "allowed": True})
