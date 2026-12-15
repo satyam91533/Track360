@@ -51,6 +51,7 @@ class Track360Api {
       if (method == 'GET') return http.get(uri, headers: headers);
       if (method == 'POST') return http.post(uri, headers: headers, body: jsonEncode(body ?? {}));
       if (method == 'PATCH') return http.patch(uri, headers: headers, body: jsonEncode(body ?? {}));
+      if (method == 'DELETE') return http.delete(uri, headers: headers);
       throw Exception('Unsupported request.');
     }
 
@@ -136,6 +137,7 @@ class Track360Api {
   Future<Map<String, dynamic>> getSharedLocation(int id) async => _request('GET', 'shares/$id/location/');
 
   Future<List<dynamic>> getGeofences() async => (await _request('GET', 'geofences/'))['items'] as List<dynamic>;
+  Future<void> deleteGeofence(int id) async { await _request('DELETE', 'geofences/$id/'); }
   Future<void> createGeofence({
     required String name,
     required double latitude,
