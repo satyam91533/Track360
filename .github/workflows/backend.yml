@@ -34,5 +34,7 @@ jobs:
         run: python -m compileall -q .
       - name: Django system checks
         run: python manage.py check
+      - name: Check migrations are in sync
+        run: python manage.py makemigrations --check --dry-run
       - name: API tests
         run: python manage.py test
