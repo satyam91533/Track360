@@ -4,7 +4,7 @@ from django.core.management import call_command
 from django.utils import timezone
 from rest_framework.test import APITestCase
 from rest_framework import status
-from .models import Vehicle, Trip, LocationShare, LocationPing, TrackerDevice, AlertEvent
+from .models import Vehicle, Trip, LocationShare, LocationPing, TrackerDevice, AlertEvent, CallInvitation
 
 User = get_user_model()
 
@@ -154,5 +154,43 @@ class Track360ApiTests(APITestCase):
         )
         self.client.force_authenticate(self.owner)
         response = self.client.get(f"/api/calls/authorize/?peer_id={self.viewer.id}")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_voice_call_invitation_requires_friendship_and_can_be_accepted(self):
+        LocationShare.objects.create(
+            owner=self.owner, viewer=self.viewer,
+            accepted_at=timezone.now(),
+            expires_at=timezone.now() + timedelta(hours=12),
+        )
+        self.client.force_authenticate(self.owner)
+        created = self.client.post("/api/calls/invitations/", {
+            "peer_id": self.viewer.id,
+        }, format="json")
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        invitation_id = created.data["id"]
+        self.assertEqual(created.data["status"], "pending")
+
+        self.client.force_authenticate(self.viewer)
+        incoming = self.client.get("/api/calls/invitations/")
+        self.assertEqual(incoming.status_code, status.HTTP_200_OK)
+        self.assertEqual(incoming.data[0]["id"], invitation_id)
+        accepted = self.client.post(
+            f"/api/calls/invitations/{invitation_id}/respond/",
+            {"action": "accept"}, format="json"
+        )
+        self.assertEqual(accepted.status_code, status.HTTP_200_OK)
+        self.assertEqual(accepted.data["status"], "accepted")
+
+    def test_voice_call_invitation_cannot_be_answered_by_unrelated_user(self):
+        stranger = User.objects.create_user(username="stranger", password="TestPass!2026")
+        invitation = CallInvitation.objects.create(
+            caller=self.owner, callee=self.viewer,
+            expires_at=timezone.now() + timedelta(seconds=60),
+        )
+        self.client.force_authenticate(stranger)
+        response = self.client.post(
+            f"/api/calls/invitations/{invitation.id}/respond/",
+            {"action": "accept"}, format="json"
+        )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
