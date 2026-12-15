@@ -32,7 +32,7 @@ Track360 is a privacy-first GPS and vehicle tracking project, starting in India.
 A phone shares its location only after the user grants OS permissions and explicitly starts tracking. Another person's location is visible only after that person accepts a share invitation; the owner can revoke it. Independent vehicle tracking requires a compatible powered GPS tracker and active SIM/data service. Track360 is not designed for covert tracking.
 
 ## API local setup
-See [backend/README.md](backend/README.md). For local development, install Python dependencies in backend/, run migrations, create a superuser and start Django.
+See [backend/README.md](backend/README.md). For production setup, mobile API configuration, scheduled offline checks, hardware, push notification and monetization requirements, see [docs/DEPLOYMENT_AND_PROVIDERS.md](docs/DEPLOYMENT_AND_PROVIDERS.md). For supported tracker HTTP payloads and hardware compatibility limits, see [docs/GPS_DEVICE_PROTOCOL.md](docs/GPS_DEVICE_PROTOCOL.md). For local development, install Python dependencies in backend/, run migrations, create a superuser and start Django.
 
 ## Android APK
 The latest build status and downloadable artifact (when a run succeeds) are available from [GitHub Actions](https://github.com/satyam91533/Track360/actions/workflows/android-apk.yml).
