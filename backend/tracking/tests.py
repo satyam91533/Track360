@@ -94,3 +94,11 @@ class Track360ApiTests(APITestCase):
         other = self.client.get("/api/alerts/preferences/")
         self.assertEqual(other.status_code, status.HTTP_200_OK)
         self.assertEqual(other.data["speed_limit_kph"], 80)
+
+
+    def test_location_share_can_be_invited_by_username(self):
+        self.client.force_authenticate(self.owner)
+        response = self.client.post("/api/shares/", {"viewer_username": "viewer"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["invited_username"], "viewer")
+        self.assertIsNone(response.data["accepted_at"])
