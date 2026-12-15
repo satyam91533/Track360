@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.http import JsonResponse
 from django.utils import timezone
+from django.db.models import Q
 from rest_framework import viewsets, status
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -65,15 +66,28 @@ class LocationShareViewSet(viewsets.ModelViewSet):
     serializer_class = LocationShareSerializer
     http_method_names = ["get", "post", "delete", "head", "options"]
     def get_queryset(self):
-        return LocationShare.objects.filter(owner=self.request.user)
+        return LocationShare.objects.filter(Q(owner=self.request.user) | Q(viewer=self.request.user)).select_related("owner", "viewer")
     def perform_create(self, serializer):
         viewer = serializer.validated_data["viewer"]
         if viewer.id == self.request.user.id:
             raise ValueError("You cannot share location with yourself.")
         serializer.save(owner=self.request.user, expires_at=serializer.validated_data.get("expires_at", timezone.now() + timedelta(hours=24)))
     @action(detail=True, methods=["post"])
+    def accept(self, request, pk=None):
+        share = self.get_object()
+        if share.viewer_id != request.user.id:
+            return Response({"detail": "Only the invited person can accept."}, status=403)
+        if share.revoked_at or share.expires_at <= timezone.now():
+            return Response({"detail": "This invitation is no longer active."}, status=400)
+        share.accepted_at = timezone.now()
+        share.save(update_fields=["accepted_at"])
+        return Response({"accepted": True})
+
+    @action(detail=True, methods=["post"])
     def revoke(self, request, pk=None):
         share = self.get_object()
+        if share.owner_id != request.user.id:
+            return Response({"detail": "Only the owner can revoke this share."}, status=403)
         share.revoked_at = timezone.now()
         share.save(update_fields=["revoked_at"])
         return Response({"revoked": True})
