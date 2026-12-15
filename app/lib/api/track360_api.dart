@@ -19,7 +19,7 @@ class Track360Api {
     if (token == null) return null;
     try {
       final parts = token.split('.');
-      final payload = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1])));
+      final payload = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
       return int.tryParse(payload['user_id'].toString());
     } catch (_) {
       return null;
