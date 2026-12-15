@@ -1,4 +1,5 @@
 import secrets
+import uuid
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -128,7 +129,7 @@ class CallInvitation(models.Model):
     ]
     caller = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="outgoing_call_invitations")
     callee = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="incoming_call_invitations")
-    room_id = models.UUIDField(default=__import__("uuid").uuid4, unique=True, editable=False)
+    room_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="pending")
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
