@@ -1,0 +1,33 @@
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+manifest = Path("app/android/app/src/main/AndroidManifest.xml")
+if manifest.exists():
+    tree = ET.parse(manifest)
+    root = tree.getroot()
+    android = "{http://schemas.android.com/apk/res/android}"
+    wanted = [
+        ("android.permission.INTERNET", None),
+        ("android.permission.ACCESS_COARSE_LOCATION", None),
+        ("android.permission.ACCESS_FINE_LOCATION", None),
+    ]
+    existing = {node.get(android + "name") for node in root.findall("uses-permission")}
+    for name, _ in wanted:
+        if name not in existing:
+            node = ET.Element("uses-permission")
+            node.set(android + "name", name)
+            root.insert(0, node)
+    tree.write(manifest, encoding="utf-8", xml_declaration=True)
+
+plist = Path("app/ios/Runner/Info.plist")
+if plist.exists():
+    content = plist.read_text(encoding="utf-8")
+    additions = """
+\t<key>NSLocationWhenInUseUsageDescription</key>
+\t<string>Track360 uses your location while you start a trip to show and save the route you travel.</string>
+\t<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+\t<string>Track360 uses location only for tracking features you explicitly start.</string>
+"""
+    if "NSLocationWhenInUseUsageDescription" not in content:
+        content = content.replace("</dict>", additions + "</dict>")
+        plist.write_text(content, encoding="utf-8")
