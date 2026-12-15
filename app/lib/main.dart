@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -145,9 +146,32 @@ class _TrackHomeState extends State<TrackHome> {
       activeTrip = Trip(id: now.microsecondsSinceEpoch.toString(), startedAt: now,
         points: [TrackPoint(pos.latitude, pos.longitude, now)]);
       current = pos;
-      positionSub = Geolocator.getPositionStream(locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high, distanceFilter: 5,
-      )).listen((p) {
+      late final LocationSettings trackingSettings;
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        trackingSettings = AndroidSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 5,
+          intervalDuration: const Duration(seconds: 5),
+          foregroundNotificationConfig: const ForegroundNotificationConfig(
+            notificationTitle: 'Track360 is recording your trip',
+            notificationText: 'Your route is being saved. Tap to return to Track360.',
+            enableWakeLock: true,
+          ),
+        );
+      } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+        trackingSettings = AppleSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 5,
+          allowBackgroundLocationUpdates: true,
+          showBackgroundLocationIndicator: true,
+        );
+      } else {
+        trackingSettings = const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 5,
+        );
+      }
+      positionSub = Geolocator.getPositionStream(locationSettings: trackingSettings).listen((p) {
         if (!mounted || !tracking) return;
         current = p;
         final point = TrackPoint(p.latitude, p.longitude, DateTime.now());
