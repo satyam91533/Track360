@@ -22,10 +22,27 @@ class TripSerializer(serializers.ModelSerializer):
 
 class LocationShareSerializer(serializers.ModelSerializer):
     expires_at = serializers.DateTimeField(required=False)
+    viewer_username = serializers.CharField(write_only=True, required=False)
+    owner_username = serializers.CharField(source="owner.username", read_only=True)
+    invited_username = serializers.CharField(source="viewer.username", read_only=True)
+
     class Meta:
         model = LocationShare
-        fields = ["id", "viewer", "accepted_at", "expires_at", "revoked_at", "created_at"]
-        read_only_fields = ["id", "owner", "accepted_at", "revoked_at", "created_at"]
+        fields = ["id", "viewer", "viewer_username", "owner_username", "invited_username",
+                  "accepted_at", "expires_at", "revoked_at", "created_at"]
+        read_only_fields = ["id", "owner", "viewer", "owner_username", "invited_username",
+                            "accepted_at", "revoked_at", "created_at"]
+
+    def validate(self, attrs):
+        username = self.initial_data.get("viewer_username")
+        if username:
+            try:
+                attrs["viewer"] = get_user_model().objects.get(username__iexact=username.strip())
+            except get_user_model().DoesNotExist:
+                raise serializers.ValidationError({"viewer_username": "No Track360 account found for this username."})
+        if "viewer" not in attrs:
+            raise serializers.ValidationError({"viewer_username": "Enter the invited person's Track360 username."})
+        return attrs
 
 class GeofenceSerializer(serializers.ModelSerializer):
     class Meta:
