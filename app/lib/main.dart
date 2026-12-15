@@ -6,6 +6,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 
 void main() => runApp(const Track360App());
 
@@ -388,6 +390,78 @@ class _TrackHomeState extends State<TrackHome> {
     if (selected != null) setState(() => historyDate = selected);
   }
 
+
+  Future<void> _printHistory(List<Trip> history) async {
+    if (history.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('There is no trip history to print.')),
+      );
+      return;
+    }
+    final document = pw.Document();
+    final generatedAt = DateTime.now();
+    String dateText(DateTime value) {
+      final d = value.toLocal();
+      return '${d.day.toString().padLeft(2, '0')}-${d.month.toString().padLeft(2, '0')}-${d.year} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    }
+    document.addPage(pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(28),
+      header: (context) => pw.Container(
+        padding: const pw.EdgeInsets.only(bottom: 10),
+        decoration: const pw.BoxDecoration(
+          border: pw.Border(bottom: pw.BorderSide(color: PdfColors.blue, width: 1.5)),
+        ),
+        child: pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: [
+            pw.Text('TRACK360', style: pw.TextStyle(fontSize: 19, fontWeight: pw.FontWeight.bold, color: PdfColors.blue900)),
+            pw.Text('TRIP HISTORY REPORT', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+          ],
+        ),
+      ),
+      footer: (context) => pw.Container(
+        alignment: pw.Alignment.centerRight,
+        margin: const pw.EdgeInsets.only(top: 10),
+        child: pw.Text('Page ${context.pageNumber} of ${context.pagesCount}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey)),
+      ),
+      build: (context) => [
+        pw.SizedBox(height: 16),
+        pw.Text('Journey History', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
+        pw.SizedBox(height: 5),
+        pw.Text('Generated: ${dateText(generatedAt)}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+        pw.SizedBox(height: 12),
+        pw.Text('Total journeys: ${history.length}', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+        pw.SizedBox(height: 10),
+        pw.TableHelper.fromTextArray(
+          headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 8),
+          headerDecoration: const pw.BoxDecoration(color: PdfColors.blue900),
+          cellStyle: const pw.TextStyle(fontSize: 7.5),
+          cellPadding: const pw.EdgeInsets.all(5),
+          border: pw.TableBorder.all(color: PdfColors.grey400, width: .5),
+          headers: ['#', 'Start time', 'End time', 'Distance', 'Duration', 'GPS points'],
+          data: [
+            for (var i = 0; i < history.length; i++)
+              [
+                '${i + 1}',
+                dateText(history[i].startedAt),
+                history[i].endedAt == null ? 'In progress' : dateText(history[i].endedAt!),
+                '${history[i].distanceKm.toStringAsFixed(2)} km',
+                _duration(history[i].duration),
+                '${history[i].points.length}',
+              ],
+          ],
+        ),
+        pw.SizedBox(height: 14),
+        pw.Text('Note: This report contains trip summaries saved on this device. GPS route points are available inside the app under Trip History.', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+      ],
+    ));
+    await Printing.layoutPdf(
+      onLayout: (format) async => document.save(),
+      name: 'Track360_Trip_History.pdf',
+    );
+  }
+
   Widget _historyPage() {
     final visibleTrips = historyDate == null
         ? trips
@@ -414,6 +488,12 @@ class _TrackHomeState extends State<TrackHome> {
             icon: const Icon(Icons.clear),
           ),
       ]),
+      const SizedBox(height: 8),
+      SizedBox(width: double.infinity, child: FilledButton.icon(
+        onPressed: visibleTrips.isEmpty ? null : () => _printHistory(visibleTrips),
+        icon: const Icon(Icons.print),
+        label: Text(historyDate == null ? 'Print all history / Save PDF' : 'Print filtered history / Save PDF'),
+      )),
       const SizedBox(height: 12),
       if (visibleTrips.isEmpty)
         Card(child: ListTile(
