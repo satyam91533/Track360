@@ -1,0 +1,42 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+
+# Android / IDE
+.gradle/
+local.properties
+.cxx/
+*.jks
+key.properties
+.idea/
+.vscode/
+
+# iOS / macOS
+Pods/
+.symlinks/
+DerivedData/
+*.xcuserstate
+
+# Python
+__pycache__/
+*.py[cod]
+*.sqlite3
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Secrets and local files
+*.log
+.DS_Store
+Thumbs.db
