@@ -11,6 +11,7 @@ class Track360Api {
   );
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
   static const String _tokenKey = 'track360_access_token';
+  static const String _refreshKey = 'track360_refresh_token';
 
   bool get isConfigured => baseUrl.trim().isNotEmpty;
   Future<bool> get isSignedIn async => (await _storage.read(key: _tokenKey)) != null;
@@ -46,15 +47,34 @@ class Track360Api {
       headers['Authorization'] = 'Bearer $token';
     }
     final uri = _uri(path);
-    late http.Response response;
-    if (method == 'GET') {
-      response = await http.get(uri, headers: headers);
-    } else if (method == 'POST') {
-      response = await http.post(uri, headers: headers, body: jsonEncode(body ?? {}));
-    } else if (method == 'PATCH') {
-      response = await http.patch(uri, headers: headers, body: jsonEncode(body ?? {}));
-    } else {
+    Future<http.Response> send() {
+      if (method == 'GET') return http.get(uri, headers: headers);
+      if (method == 'POST') return http.post(uri, headers: headers, body: jsonEncode(body ?? {}));
+      if (method == 'PATCH') return http.patch(uri, headers: headers, body: jsonEncode(body ?? {}));
       throw Exception('Unsupported request.');
+    }
+
+    var response = await send();
+    if (auth && response.statusCode == 401) {
+      final refresh = await _storage.read(key: _refreshKey);
+      if (refresh != null) {
+        final refreshResponse = await http.post(
+          _uri('auth/token/refresh/'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'refresh': refresh}),
+        );
+        if (refreshResponse.statusCode == 200) {
+          final tokenData = jsonDecode(refreshResponse.body) as Map<String, dynamic>;
+          final newAccess = tokenData['access'] as String?;
+          if (newAccess != null) {
+            await _storage.write(key: _tokenKey, value: newAccess);
+            headers['Authorization'] = 'Bearer $newAccess';
+            response = await send();
+          }
+        } else {
+          await signOut();
+        }
+      }
     }
     final decoded = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -70,8 +90,10 @@ class Track360Api {
       'password': password,
     }, auth: false);
     final token = result['access'] as String?;
-    if (token == null) throw Exception('The server did not return an access token.');
+    final refresh = result['refresh'] as String?;
+    if (token == null || refresh == null) throw Exception('The server did not return valid login tokens.');
     await _storage.write(key: _tokenKey, value: token);
+    await _storage.write(key: _refreshKey, value: refresh);
   }
 
   Future<void> register(String username, String email, String password) async {
@@ -83,7 +105,10 @@ class Track360Api {
     await signIn(username, password);
   }
 
-  Future<void> signOut() => _storage.delete(key: _tokenKey);
+  Future<void> signOut() async {
+    await _storage.delete(key: _tokenKey);
+    await _storage.delete(key: _refreshKey);
+  }
 
   Future<void> submitLocation({
     required double latitude,
