@@ -19,7 +19,7 @@ Track360 is a privacy-first GPS and vehicle tracking project, starting in India.
 - GitHub Actions Android APK build workflow.
 
 ## Still being completed / not production-ready
-- Background location service and persistent notification.
+- Physical-device verification of screen-off/background GPS, iOS Always-permission flow and battery use.
 - Flutter-to-backend API integration and real-time updates.
 - Date filters and route playback.
 - Vehicle tracker provisioning and testing against actual tracker models/protocols.
