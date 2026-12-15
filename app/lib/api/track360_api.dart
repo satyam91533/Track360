@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 class Track360Api {
   Track360Api._();
   static final Track360Api instance = Track360Api._();
+  static const String voiceSignalUrl = String.fromEnvironment('TRACK360_VOICE_SIGNAL_URL', defaultValue: '');
   static const String baseUrl = String.fromEnvironment(
     'TRACK360_API_BASE_URL',
     defaultValue: '',
@@ -15,6 +16,7 @@ class Track360Api {
 
   bool get isConfigured => baseUrl.trim().isNotEmpty;
   Future<bool> get isSignedIn async => (await _storage.read(key: _tokenKey)) != null;
+  Future<String?> get accessToken => _storage.read(key: _tokenKey);
   Future<int?> get currentUserId async {
     final token = await _storage.read(key: _tokenKey);
     if (token == null) return null;
@@ -127,6 +129,13 @@ class Track360Api {
       'recorded_at': DateTime.now().toUtc().toIso8601String(),
     });
   }
+
+  Future<List<dynamic>> getCallInvitations() async =>
+      (await _request('GET', 'calls/invitations/'))['items'] as List<dynamic>;
+  Future<Map<String, dynamic>> createCallInvitation(int peerId) async =>
+      _request('POST', 'calls/invitations/', body: {'peer_id': peerId});
+  Future<Map<String, dynamic>> respondCallInvitation(int id, String action) async =>
+      _request('POST', 'calls/invitations/$id/respond/', body: {'action': action});
 
   Future<List<dynamic>> getShares() async => (await _request('GET', 'shares/'))['items'] as List<dynamic>;
   Future<void> createShare(String username) async {
