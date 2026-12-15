@@ -425,7 +425,7 @@ class _TrackHomeState extends State<TrackHome> {
         Timer? playbackTimer;
         return StatefulBuilder(builder: (ctx, setSheetState) {
           final visiblePoints = trip.points.take(playbackIndex + 1).map((p) => p.coordinate).toList();
-          final currentPoint = trip.points.isEmpty ? null : trip.points[playbackIndex.clamp(0, trip.points.length - 1)];
+          final currentPoint = trip.points.isEmpty ? null : trip.points[playbackIndex];
           return SizedBox(
             height: MediaQuery.sizeOf(ctx).height * .78,
             child: Column(children: [
@@ -478,8 +478,8 @@ class _TrackHomeState extends State<TrackHome> {
                     ),
                     Expanded(child: Slider(
                       min: 0,
-                      max: (trip.points.length - 1).toDouble().clamp(1, double.infinity),
-                      value: playbackIndex.toDouble().clamp(0, (trip.points.length - 1).toDouble()),
+                      max: (trip.points.length - 1).toDouble().clamp(1, double.infinity).toDouble(),
+                      value: playbackIndex.toDouble().clamp(0, (trip.points.length - 1).toDouble()).toDouble(),
                       onChanged: (value) {
                         playbackTimer?.cancel();
                         setSheetState(() {
