@@ -1,6 +1,8 @@
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
+ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+
 manifest = Path("app/android/app/src/main/AndroidManifest.xml")
 if manifest.exists():
     tree = ET.parse(manifest)
