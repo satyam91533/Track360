@@ -28,6 +28,9 @@ jobs:
         working-directory: app
         run: flutter create . --platforms=android,ios,web,windows --project-name track360
 
+      - name: Configure location and internet permissions
+        run: python scripts/configure_platforms.py
+
       - name: Install dependencies
         working-directory: app
         run: flutter pub get
