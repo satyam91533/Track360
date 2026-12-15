@@ -11,7 +11,8 @@ router.register("shares", LocationShareViewSet, basename="share")
 
 urlpatterns = [
     path("", include(router.urls)),
-    path("location/", latest_location),\n    path("calls/authorize/", authorize_voice_call),
+    path("location/", latest_location),
+    path("calls/authorize/", authorize_voice_call),
     path("location/latest/", my_latest_location),
     path("devices/ingest/", device_ingest),
     path("alerts/", alerts),
