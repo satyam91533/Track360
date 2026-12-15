@@ -14,6 +14,17 @@ class Track360Api {
 
   bool get isConfigured => baseUrl.trim().isNotEmpty;
   Future<bool> get isSignedIn async => (await _storage.read(key: _tokenKey)) != null;
+  Future<int?> get currentUserId async {
+    final token = await _storage.read(key: _tokenKey);
+    if (token == null) return null;
+    try {
+      final parts = token.split('.');
+      final payload = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1])));
+      return int.tryParse(payload['user_id'].toString());
+    } catch (_) {
+      return null;
+    }
+  }
 
   Uri _uri(String path) {
     if (!isConfigured) {
