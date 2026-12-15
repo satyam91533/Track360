@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../api/track360_api.dart';
@@ -49,7 +50,7 @@ class _VoiceCallPageState extends State<VoiceCallPage> {
 
   Future<void> _connect() async {
     try {
-      final signalUrl = api.voiceSignalUrl.trim();
+      final signalUrl = Track360Api.voiceSignalUrl.trim();
       final token = await api.accessToken;
       if (signalUrl.isEmpty) {
         throw Exception('Voice calling server is not configured in this build.');
@@ -90,7 +91,7 @@ class _VoiceCallPageState extends State<VoiceCallPage> {
 
       final base = signalUrl.replaceFirst(RegExp(r'/+$'), '');
       final uri = Uri.parse('$base/ws/${widget.peerId}/${widget.roomId}');
-      channel = WebSocketChannel.connect(
+      channel = IOWebSocketChannel.connect(
         uri,
         headers: {'Authorization': 'Bearer $token'},
       );
