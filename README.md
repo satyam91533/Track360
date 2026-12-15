@@ -15,17 +15,17 @@ Track360 is a privacy-first GPS and vehicle tracking project, starting in India.
 - User-started trip recording with a route polyline and saved trip history.
 - Date-filtered trip history, route preview with interactive playback, distance/duration and trip deletion.
 - Local vehicle list with add/delete and registration details.
-- Django API foundation: account registration/JWT login, vehicles, trips and route points, latest location, consent-based share invitations (accept/revoke), geofences and authenticated GPS device ingestion.
+- Django API: account registration/JWT login, vehicles, trips and route points, latest location, username-based consent sharing invitations (accept/revoke), geofences, authenticated GPS device ingestion, server-side geofence/overspeed alert events and per-user speed thresholds.\n- Connected Features screen: account sign-in/registration, sharing invitations, accepted-location view, geofence setup, speed-alert settings and alert history.\n- Signed-in phone tracking can sync GPS pings to the configured backend.\n- Windows and unsigned iOS CI build workflows (release signing is not included).
 - GitHub Actions Android APK build workflow.
 
 ## Still being completed / not production-ready
 - Physical-device verification of screen-off/background GPS, iOS Always-permission flow and battery use.
-- Flutter-to-backend API integration and real-time updates.
+- Production backend deployment and configuration of `TRACK360_API_BASE_URL` for mobile builds; realtime/WebSocket location fan-out.
 - Date filters and route playback.
 - Vehicle tracker provisioning and testing against actual tracker models/protocols.
-- Geofence/overspeed/offline notifications, push notification setup.
+- Push notifications (FCM/APNs), automated device-offline monitoring and delivery. Server-side geofence/overspeed event creation is implemented, but it is not yet push-delivered.
 - Ads, premium billing, Google Maps provider, privacy/account deletion flows.
-- iOS and Windows packaging, signing and store publishing.
+- iOS and Windows builds are CI workflows; Apple signing, Windows installer packaging and store publishing remain.
 - Security, load, battery and physical-device testing.
 
 ## Privacy and hardware requirements
