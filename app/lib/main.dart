@@ -74,6 +74,7 @@ class _TrackHomeState extends State<TrackHome> {
   Position? current;
   StreamSubscription<Position>? positionSub;
   Trip? activeTrip;
+  DateTime? historyDate;
   final List<Trip> trips = [];
   final MapController mapController = MapController();
 
@@ -269,13 +270,52 @@ class _TrackHomeState extends State<TrackHome> {
       subtitle: Text('A supported tracker, active SIM/data connection and device protocol are required. Hardware pairing is not connected yet.'))),
   ]);
 
-  Widget _historyPage() => ListView(padding: const EdgeInsets.all(18), children: [
-    const Text('Trip History', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-    const SizedBox(height: 6), Text('${trips.length} saved journeys on this device'),
-    const SizedBox(height: 12),
-    if (trips.isEmpty) const Card(child: ListTile(leading: Icon(Icons.route), title: Text('No journey history'), subtitle: Text('Recorded trips will appear here.')))
-    else ...trips.map(_tripTile),
-  ]);
+  Future<void> _chooseHistoryDate() async {
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: historyDate ?? DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now(),
+    );
+    if (selected != null) setState(() => historyDate = selected);
+  }
+
+  Widget _historyPage() {
+    final visibleTrips = historyDate == null
+        ? trips
+        : trips.where((trip) =>
+            trip.startedAt.year == historyDate!.year &&
+            trip.startedAt.month == historyDate!.month &&
+            trip.startedAt.day == historyDate!.day).toList();
+    return ListView(padding: const EdgeInsets.all(18), children: [
+      const Text('Trip History', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(child: Text(historyDate == null
+            ? '${trips.length} saved journeys on this device'
+            : 'Trips on ${historyDate!.day.toString().padLeft(2, '0')}-${historyDate!.month.toString().padLeft(2, '0')}-${historyDate!.year}')),
+        OutlinedButton.icon(
+          onPressed: _chooseHistoryDate,
+          icon: const Icon(Icons.calendar_month),
+          label: const Text('Date'),
+        ),
+        if (historyDate != null)
+          IconButton(
+            tooltip: 'Clear date filter',
+            onPressed: () => setState(() => historyDate = null),
+            icon: const Icon(Icons.clear),
+          ),
+      ]),
+      const SizedBox(height: 12),
+      if (visibleTrips.isEmpty)
+        Card(child: ListTile(
+          leading: const Icon(Icons.route),
+          title: Text(historyDate == null ? 'No journey history' : 'No trips on this date'),
+          subtitle: const Text('Recorded trips will appear here.'),
+        ))
+      else ...visibleTrips.map(_tripTile),
+    ]);
+  }
 
   Widget _tripTile(Trip trip) => Card(child: ListTile(
     leading: const CircleAvatar(backgroundColor: Color(0xFFEAF0FF), child: Icon(Icons.route, color: brand)),
