@@ -1,325 +1,326 @@
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-void main() {
-  runApp(const Track360App());
+void main() => runApp(const Track360App());
+
+const brand = Color(0xFF155EEF);
+const historyKey = 'track360_trip_history_v1';
+
+class TrackPoint {
+  const TrackPoint(this.lat, this.lng, this.time);
+  final double lat;
+  final double lng;
+  final DateTime time;
+  LatLng get coordinate => LatLng(lat, lng);
+  Map<String, dynamic> toJson() => {'lat': lat, 'lng': lng, 'time': time.toIso8601String()};
+  factory TrackPoint.fromJson(Map<String, dynamic> json) => TrackPoint(
+    (json['lat'] as num).toDouble(), (json['lng'] as num).toDouble(),
+    DateTime.parse(json['time'] as String),
+  );
+}
+
+class Trip {
+  Trip({required this.id, required this.startedAt, required this.points, this.endedAt});
+  final String id;
+  final DateTime startedAt;
+  DateTime? endedAt;
+  final List<TrackPoint> points;
+  double get distanceKm {
+    var metres = 0.0;
+    for (var i = 1; i < points.length; i++) {
+      metres += Geolocator.distanceBetween(points[i - 1].lat, points[i - 1].lng, points[i].lat, points[i].lng);
+    }
+    return metres / 1000;
+  }
+  Duration get duration => (endedAt ?? DateTime.now()).difference(startedAt);
+  Map<String, dynamic> toJson() => {
+    'id': id, 'startedAt': startedAt.toIso8601String(),
+    'endedAt': endedAt?.toIso8601String(), 'points': points.map((p) => p.toJson()).toList(),
+  };
+  factory Trip.fromJson(Map<String, dynamic> json) => Trip(
+    id: json['id'] as String, startedAt: DateTime.parse(json['startedAt'] as String),
+    endedAt: json['endedAt'] == null ? null : DateTime.parse(json['endedAt'] as String),
+    points: (json['points'] as List).map((p) => TrackPoint.fromJson(Map<String, dynamic>.from(p))).toList(),
+  );
 }
 
 class Track360App extends StatelessWidget {
   const Track360App({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Track360', debugShowCheckedModeBanner: false,
+    theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: brand),
+      scaffoldBackgroundColor: const Color(0xFFF5F7FB)),
+    home: const TrackHome(),
+  );
+}
+
+class TrackHome extends StatefulWidget {
+  const TrackHome({super.key});
+  @override
+  State<TrackHome> createState() => _TrackHomeState();
+}
+
+class _TrackHomeState extends State<TrackHome> {
+  int tab = 0;
+  bool loading = true;
+  bool tracking = false;
+  String status = 'Ready to track';
+  Position? current;
+  StreamSubscription<Position>? positionSub;
+  Trip? activeTrip;
+  final List<Trip> trips = [];
+  final MapController mapController = MapController();
 
   @override
-  Widget build(BuildContext context) {
-    const brand = Color(0xFF155EEF);
-    return MaterialApp(
-      title: 'Track360',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: brand),
-        scaffoldBackgroundColor: const Color(0xFFF6F8FC),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFF6F8FC),
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-        ),
-        cardTheme: CardThemeData(
-          color: Colors.white,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: const BorderSide(color: Color(0xFFE8ECF4)),
-          ),
-        ),
-      ),
-      home: const MainShell(),
-    );
+  void initState() { super.initState(); _load(); }
+  @override
+  void dispose() { positionSub?.cancel(); super.dispose(); }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(historyKey);
+      if (raw != null) {
+        final decoded = jsonDecode(raw) as List;
+        trips.addAll(decoded.map((e) => Trip.fromJson(Map<String, dynamic>.from(e))));
+      }
+    } catch (_) { status = 'Could not read saved trip history'; }
+    if (mounted) setState(() => loading = false);
   }
-}
 
-class MainShell extends StatefulWidget {
-  const MainShell({super.key});
+  Future<void> _save() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(historyKey, jsonEncode(trips.map((t) => t.toJson()).toList()));
+  }
 
-  @override
-  State<MainShell> createState() => _MainShellState();
-}
+  Future<bool> _checkPermission() async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      setState(() => status = 'Turn on device location services');
+      await Geolocator.openLocationSettings();
+      return false;
+    }
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+    if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+      setState(() => status = permission == LocationPermission.deniedForever
+        ? 'Location permission blocked. Enable it in app settings.' : 'Location permission is required');
+      if (permission == LocationPermission.deniedForever) await Geolocator.openAppSettings();
+      return false;
+    }
+    return true;
+  }
 
-class _MainShellState extends State<MainShell> {
-  int selectedIndex = 0;
+  Future<void> _start() async {
+    if (!await _checkPermission()) return;
+    try {
+      final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high));
+      final now = DateTime.now();
+      activeTrip = Trip(id: now.microsecondsSinceEpoch.toString(), startedAt: now,
+        points: [TrackPoint(pos.latitude, pos.longitude, now)]);
+      current = pos;
+      positionSub = Geolocator.getPositionStream(locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high, distanceFilter: 5,
+      )).listen((p) {
+        if (!mounted || !tracking) return;
+        current = p;
+        final point = TrackPoint(p.latitude, p.longitude, DateTime.now());
+        if (activeTrip != null) {
+          final last = activeTrip!.points.last;
+          final gap = Geolocator.distanceBetween(last.lat, last.lng, p.latitude, p.longitude);
+          if (gap >= 3 && p.accuracy <= 80) activeTrip!.points.add(point);
+        }
+        setState(() {});
+        mapController.move(LatLng(p.latitude, p.longitude), 17);
+      }, onError: (_) { if (mounted) setState(() => status = 'GPS signal interrupted'); });
+      setState(() { tracking = true; status = 'Recording your route'; tab = 1; });
+      mapController.move(LatLng(pos.latitude, pos.longitude), 17);
+    } catch (e) {
+      setState(() => status = 'Unable to get GPS location. Try again.');
+    }
+  }
 
-  static const pages = <Widget>[
-    HomeScreen(),
-    FeatureScreen(
-      title: 'Live Tracking',
-      subtitle: 'Start sharing your location when you are ready.',
-      icon: Icons.my_location_rounded,
-      details: ['Your current location', 'Consent-based people sharing', 'Live movement updates'],
-    ),
-    FeatureScreen(
-      title: 'My Vehicles',
-      subtitle: 'Manage vehicles and compatible GPS devices.',
-      icon: Icons.directions_car_rounded,
-      details: ['Add bike, car or truck', 'Pair a supported GPS tracker', 'View last known device status'],
-    ),
-    FeatureScreen(
-      title: 'People',
-      subtitle: 'Location sharing is always permission-based.',
-      icon: Icons.people_alt_rounded,
-      details: ['Send a location request', 'Accept or reject invitations', 'Stop sharing at any time'],
-    ),
-    FeatureScreen(
-      title: 'Trip History',
-      subtitle: 'Your route trail and previous journeys will appear here.',
-      icon: Icons.route_rounded,
-      details: ['Choose a date', 'Review distance and duration', 'Replay or delete a saved trip'],
-    ),
-    FeatureScreen(
-      title: 'Alerts',
-      subtitle: 'Stay informed about important tracking events.',
-      icon: Icons.notifications_active_rounded,
-      details: ['Geofence entry and exit', 'Overspeed alerts when supported', 'GPS device offline alerts'],
-    ),
-    FeatureScreen(
-      title: 'Premium',
-      subtitle: 'More vehicles, longer history and an ad-free experience.',
-      icon: Icons.workspace_premium_rounded,
-      details: ['Free plan with basic features', 'Premium plan planned', 'Business fleet plan planned'],
-    ),
-    FeatureScreen(
-      title: 'Settings',
-      subtitle: 'Manage your account, map and privacy controls.',
-      icon: Icons.settings_rounded,
-      details: ['Location permissions', 'Map provider preferences', 'Privacy and data controls'],
-    ),
-  ];
+  Future<void> _stop() async {
+    await positionSub?.cancel();
+    positionSub = null;
+    if (activeTrip != null) {
+      activeTrip!.endedAt = DateTime.now();
+      if (activeTrip!.points.length > 1) trips.insert(0, activeTrip!);
+      activeTrip = null;
+      await _save();
+    }
+    setState(() { tracking = false; status = 'Trip saved on this device'; });
+  }
 
-  static const labels = [
-    'Home', 'Live Tracking', 'My Vehicles', 'People',
-    'History', 'Alerts', 'Premium', 'Settings'
-  ];
+  Future<void> _locate() async {
+    if (!await _checkPermission()) return;
+    try {
+      final p = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high));
+      setState(() { current = p; status = 'Current location updated'; });
+      mapController.move(LatLng(p.latitude, p.longitude), 16);
+    } catch (_) { setState(() => status = 'Could not get current location'); }
+  }
 
-  static const icons = [
-    Icons.home_rounded,
-    Icons.my_location_rounded,
-    Icons.directions_car_rounded,
-    Icons.people_alt_rounded,
-    Icons.route_rounded,
-    Icons.notifications_active_rounded,
-    Icons.workspace_premium_rounded,
-    Icons.settings_rounded,
-  ];
+  Future<void> _deleteTrip(Trip trip) async {
+    setState(() => trips.removeWhere((t) => t.id == trip.id));
+    await _save();
+  }
+
+  String _duration(Duration d) => '${d.inHours.toString().padLeft(2, '0')}:${(d.inMinutes % 60).toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 760;
+    final pages = [
+      _dashboard(), _mapPage(), _vehiclesPage(), _historyPage(), _morePage(),
+    ];
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 20,
-        title: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: const Icon(Icons.near_me_rounded, color: Colors.white, size: 21),
-            ),
-            const SizedBox(width: 10),
-            const Text('Track360', style: TextStyle(fontWeight: FontWeight.w800)),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Notifications',
-            onPressed: () => setState(() => selectedIndex = 5),
-            icon: const Icon(Icons.notifications_none_rounded),
-          ),
-          const SizedBox(width: 8),
-        ],
+        title: Row(children: [
+          Container(width: 34, height: 34, decoration: BoxDecoration(color: brand, borderRadius: BorderRadius.circular(10)),
+            child: const Icon(Icons.near_me_rounded, color: Colors.white)),
+          const SizedBox(width: 10), const Text('Track360', style: TextStyle(fontWeight: FontWeight.w800)),
+        ]),
+        actions: [IconButton(onPressed: _locate, tooltip: 'Find my location', icon: const Icon(Icons.my_location))],
       ),
-      body: Row(
-        children: [
-          if (wide)
-            NavigationRail(
-              selectedIndex: selectedIndex,
-              onDestinationSelected: (value) => setState(() => selectedIndex = value),
-              labelType: NavigationRailLabelType.all,
-              destinations: List.generate(labels.length, (i) =>
-                NavigationRailDestination(icon: Icon(icons[i]), label: Text(labels[i]))),
-            ),
-          Expanded(
-            child: IndexedStack(index: selectedIndex, children: pages),
-          ),
-        ],
-      ),
-      bottomNavigationBar: wide ? null : NavigationBar(
-        selectedIndex: selectedIndex > 4 ? 0 : selectedIndex,
-        onDestinationSelected: (value) => setState(() => selectedIndex = value),
+      body: loading ? const Center(child: CircularProgressIndicator()) : IndexedStack(index: tab, children: pages),
+      bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: (i) => setState(() => tab = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.my_location_rounded), label: 'Track'),
-          NavigationDestination(icon: Icon(Icons.directions_car_rounded), label: 'Vehicles'),
-          NavigationDestination(icon: Icon(Icons.route_rounded), label: 'History'),
-          NavigationDestination(icon: Icon(Icons.menu_rounded), label: 'More'),
-        ],
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Live Map'),
+          NavigationDestination(icon: Icon(Icons.directions_car_outlined), selectedIcon: Icon(Icons.directions_car), label: 'Vehicles'),
+          NavigationDestination(icon: Icon(Icons.route_outlined), selectedIcon: Icon(Icons.route), label: 'History'),
+          NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
+        ]),
+    );
+  }
+
+  Widget _dashboard() => ListView(padding: const EdgeInsets.all(18), children: [
+    const Text('Your journeys, in view.', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
+    const SizedBox(height: 6), Text('Track your own location and save the roads you travel.', style: TextStyle(color: Colors.blueGrey.shade700)),
+    const SizedBox(height: 18),
+    Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [const Icon(Icons.radar, color: brand, size: 28), const SizedBox(width: 10),
+        Expanded(child: Text(tracking ? 'GPS tracking is active' : 'Ready when you are', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+        Icon(Icons.circle, size: 10, color: tracking ? Colors.green : Colors.grey)],
       ),
-    );
+      const SizedBox(height: 8), Text(status, style: TextStyle(color: Colors.blueGrey.shade700)),
+      const SizedBox(height: 16), SizedBox(width: double.infinity, child: FilledButton.icon(
+        onPressed: tracking ? _stop : _start,
+        icon: Icon(tracking ? Icons.stop : Icons.play_arrow),
+        label: Text(tracking ? 'Stop and save trip' : 'Start live tracking'),
+      )),
+      const SizedBox(height: 8), OutlinedButton.icon(onPressed: () => setState(() => tab = 1),
+        icon: const Icon(Icons.map_outlined), label: const Text('Open live map')),
+    ]))),
+    const SizedBox(height: 12),
+    Row(children: [
+      Expanded(child: _statCard('Saved trips', '${trips.length}', Icons.route)),
+      const SizedBox(width: 10), Expanded(child: _statCard('GPS status', tracking ? 'Active' : 'Off', Icons.gps_fixed)),
+    ]),
+    const SizedBox(height: 18), const Text('Recent journeys', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+    const SizedBox(height: 8),
+    if (trips.isEmpty) const Card(child: ListTile(leading: Icon(Icons.history), title: Text('No trips saved yet'), subtitle: Text('Start tracking to record your first route.')))
+    else ...trips.take(3).map(_tripTile),
+    const SizedBox(height: 12),
+    const Card(child: ListTile(leading: Icon(Icons.privacy_tip_outlined, color: brand),
+      title: Text('Privacy first'), subtitle: Text('This version records only your own location on this device. You control when tracking starts and stops.'))),
+  ]);
+
+  Widget _statCard(String label, String value, IconData icon) => Card(child: Padding(padding: const EdgeInsets.all(15),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, color: brand), const SizedBox(height: 8), Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+      Text(label, style: TextStyle(color: Colors.blueGrey.shade700)),
+    ])));
+
+  Widget _mapPage() {
+    final points = activeTrip?.points ?? [];
+    final center = current == null ? const LatLng(28.6139, 77.2090) : LatLng(current!.latitude, current!.longitude);
+    final line = points.map((p) => p.coordinate).toList();
+    return Column(children: [
+      Expanded(child: FlutterMap(mapController: mapController, options: MapOptions(initialCenter: center, initialZoom: 5),
+        children: [
+          TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'com.track360.app'),
+          if (line.length > 1) PolylineLayer(polylines: [Polyline(points: line, strokeWidth: 5, color: brand)]),
+          if (current != null) MarkerLayer(markers: [Marker(point: LatLng(current!.latitude, current!.longitude),
+            width: 48, height: 48, child: const Icon(Icons.my_location, color: brand, size: 34))]),
+        ])),
+      Container(color: Colors.white, padding: const EdgeInsets.fromLTRB(16, 12, 16, 14), child: Column(children: [
+        Row(children: [Expanded(child: Text(tracking ? 'Recording route • ${points.length} GPS points' : 'Live map • tracking stopped',
+          style: const TextStyle(fontWeight: FontWeight.w700))),
+          Text(tracking ? 'LIVE' : 'READY', style: TextStyle(color: tracking ? Colors.green : Colors.blueGrey, fontWeight: FontWeight.bold))]),
+        const SizedBox(height: 10), SizedBox(width: double.infinity, child: FilledButton.icon(
+          onPressed: tracking ? _stop : _start, icon: Icon(tracking ? Icons.stop : Icons.play_arrow),
+          label: Text(tracking ? 'Stop and save trip' : 'Start recording route'))),
+      ])),
+    ]);
   }
-}
 
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  Widget _vehiclesPage() => ListView(padding: const EdgeInsets.all(18), children: [
+    const Text('My Vehicles', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+    const SizedBox(height: 8), const Card(child: ListTile(leading: Icon(Icons.two_wheeler, color: brand),
+      title: Text('Vehicle tracking setup'), subtitle: Text('Add a compatible GPS tracker to monitor a vehicle independently of your phone.'))),
+    const Card(child: ListTile(leading: Icon(Icons.sim_card), title: Text('GPS device required'),
+      subtitle: Text('A supported tracker, active SIM/data connection and device protocol are required. Hardware pairing is not connected yet.'))),
+  ]);
 
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-      children: [
-        const Text('Good to see you', style: TextStyle(color: Color(0xFF667085), fontSize: 14)),
-        const SizedBox(height: 5),
-        const Text('Your world, in view.', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 18),
-        Card(
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              gradient: const LinearGradient(
-                colors: [Color(0xFF155EEF), Color(0xFF3985F6)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.radar_rounded, color: Colors.white, size: 30),
-                SizedBox(height: 16),
-                Text('Live tracking starts with your permission.',
-                  style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-                SizedBox(height: 7),
-                Text('Connect your phone or a compatible vehicle GPS device.',
-                  style: TextStyle(color: Colors.white, height: 1.4)),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 18),
-        const Text('Quick access', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 10),
-        const Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            QuickTile(icon: Icons.my_location_rounded, title: 'Live Tracking'),
-            QuickTile(icon: Icons.directions_car_rounded, title: 'My Vehicles'),
-            QuickTile(icon: Icons.people_alt_rounded, title: 'People'),
-            QuickTile(icon: Icons.route_rounded, title: 'Trip History'),
-          ],
-        ),
-        const SizedBox(height: 18),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.shield_outlined, color: Color(0xFF155EEF)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Privacy comes first', style: TextStyle(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 4),
-                      Text('People can see your location only when you choose to share it.',
-                        style: TextStyle(color: Colors.blueGrey.shade700, height: 1.4)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text('Project preview • GPS services are not connected yet.',
-          style: TextStyle(color: Colors.blueGrey.shade500, fontSize: 12)),
-      ],
-    );
+  Widget _historyPage() => ListView(padding: const EdgeInsets.all(18), children: [
+    const Text('Trip History', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+    const SizedBox(height: 6), Text('${trips.length} saved journeys on this device'),
+    const SizedBox(height: 12),
+    if (trips.isEmpty) const Card(child: ListTile(leading: Icon(Icons.route), title: Text('No journey history'), subtitle: Text('Recorded trips will appear here.')))
+    else ...trips.map(_tripTile),
+  ]);
+
+  Widget _tripTile(Trip trip) => Card(child: ListTile(
+    leading: const CircleAvatar(backgroundColor: Color(0xFFEAF0FF), child: Icon(Icons.route, color: brand)),
+    title: Text('${trip.distanceKm.toStringAsFixed(2)} km • ${_duration(trip.duration)}'),
+    subtitle: Text('${trip.startedAt.toLocal()}  •  ${trip.points.length} points'),
+    trailing: PopupMenuButton<String>(onSelected: (v) {
+      if (v == 'delete') _deleteTrip(trip);
+      if (v == 'view') _showTrip(trip);
+    }, itemBuilder: (_) => const [
+      PopupMenuItem(value: 'view', child: Text('View route')),
+      PopupMenuItem(value: 'delete', child: Text('Delete trip')),
+    ]),
+    onTap: () => _showTrip(trip),
+  ));
+
+  void _showTrip(Trip trip) {
+    showModalBottomSheet(context: context, isScrollControlled: true, builder: (ctx) => SizedBox(height: MediaQuery.sizeOf(ctx).height * .72,
+      child: Column(children: [
+        Padding(padding: const EdgeInsets.all(16), child: Text('Journey • ${trip.distanceKm.toStringAsFixed(2)} km',
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+        Expanded(child: FlutterMap(options: MapOptions(
+          initialCenter: trip.points.isEmpty ? const LatLng(20.5937, 78.9629) : trip.points.first.coordinate,
+          initialZoom: 14,
+        ), children: [
+          TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.track360.app'),
+          if (trip.points.length > 1) PolylineLayer(polylines: [Polyline(points: trip.points.map((p) => p.coordinate).toList(), color: brand, strokeWidth: 5)]),
+          if (trip.points.isNotEmpty) MarkerLayer(markers: [
+            Marker(point: trip.points.first.coordinate, width: 30, height: 30, child: const Icon(Icons.flag, color: Colors.green, size: 28)),
+            Marker(point: trip.points.last.coordinate, width: 30, height: 30, child: const Icon(Icons.location_on, color: Colors.red, size: 28)),
+          ]),
+        ])),
+      ]))));
   }
-}
 
-class QuickTile extends StatelessWidget {
-  const QuickTile({super.key, required this.icon, required this.title});
-  final IconData icon;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 155,
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: Theme.of(context).colorScheme.primary, size: 24),
-              const SizedBox(height: 12),
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class FeatureScreen extends StatelessWidget {
-  const FeatureScreen({
-    super.key,
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.details,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final List<String> details;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        CircleAvatar(
-          radius: 28,
-          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-          child: Icon(icon, size: 28, color: Theme.of(context).colorScheme.primary),
-        ),
-        const SizedBox(height: 16),
-        Text(title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 7),
-        Text(subtitle, style: TextStyle(color: Colors.blueGrey.shade700, height: 1.4)),
-        const SizedBox(height: 20),
-        ...details.map((item) => Card(
-          child: ListTile(
-            leading: const Icon(Icons.check_circle_outline_rounded),
-            title: Text(item),
-          ),
-        )),
-        const SizedBox(height: 12),
-        const Card(
-          child: Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('This screen is part of the initial UI scaffold. Its live services will be connected in upcoming development stages.',
-              style: TextStyle(height: 1.45)),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _morePage() => ListView(padding: const EdgeInsets.all(18), children: [
+    const Text('More', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+    const Card(child: ListTile(leading: Icon(Icons.people), title: Text('People sharing'),
+      subtitle: Text('Remote sharing with invitations and live server sync will be added with the secure backend.'))),
+    const Card(child: ListTile(leading: Icon(Icons.notifications_active), title: Text('Alerts'),
+      subtitle: Text('Geofence, overspeed and device-offline alerts need the alert service and/or a compatible tracker.'))),
+    const Card(child: ListTile(leading: Icon(Icons.workspace_premium), title: Text('Premium'),
+      subtitle: Text('Subscriptions and advertising will be integrated after the core tracking service is ready.'))),
+    const Card(child: ListTile(leading: Icon(Icons.settings), title: Text('Settings & privacy'),
+      subtitle: Text('Location permission is requested only when you start tracking. Saved trip data stays on this device in this build.'))),
+    Card(child: ListTile(leading: const Icon(Icons.gps_fixed), title: const Text('GPS permission settings'),
+      onTap: () => Geolocator.openAppSettings())),
+  ]);
 }
