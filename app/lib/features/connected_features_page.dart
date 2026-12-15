@@ -233,8 +233,13 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
       for (var attempt = 0; attempt < 30 && mounted; attempt++) {
         await Future.delayed(const Duration(seconds: 2));
         final calls = await api.getCallInvitations();
-        final current = calls.whereType<Map>().map((e) => Map<String, dynamic>.from(e))
-            .where((e) => e['id'].toString() == id.toString()).firstOrNull;
+        Map<String, dynamic>? current;
+        for (final raw in calls) {
+          if (raw is Map && raw['id'].toString() == id.toString()) {
+            current = Map<String, dynamic>.from(raw);
+            break;
+          }
+        }
         if (current == null) break;
         final state = current['status']?.toString();
         if (state == 'accepted') {
