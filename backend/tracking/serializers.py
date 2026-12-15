@@ -21,6 +21,7 @@ class TripSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "owner", "created_at"]
 
 class LocationShareSerializer(serializers.ModelSerializer):
+    expires_at = serializers.DateTimeField(required=False)
     class Meta:
         model = LocationShare
         fields = ["id", "viewer", "accepted_at", "expires_at", "revoked_at", "created_at"]
