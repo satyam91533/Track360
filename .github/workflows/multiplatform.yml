@@ -62,7 +62,9 @@ jobs:
         run: flutter analyze
       - name: Build iOS without signing
         working-directory: app
-        run: flutter build ios --release --no-codesign
+        env:
+          TRACK360_API_BASE_URL: ${{ secrets.TRACK360_API_BASE_URL }}
+        run: flutter build ios --release --no-codesign --dart-define=TRACK360_API_BASE_URL="$TRACK360_API_BASE_URL"
       - uses: actions/upload-artifact@v4
         with:
           name: Track360-iOS-Unsigned
