@@ -10,10 +10,16 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework import generics
+from .serializers import RegisterSerializer
 from .models import Vehicle, Trip, RoutePoint, LocationShare, Geofence, LocationPing, TrackerDevice
 from .serializers import VehicleSerializer, TripSerializer, RoutePointSerializer, LocationShareSerializer, GeofenceSerializer, LocationPingSerializer
 
 User = get_user_model()
+
+class RegisterView(generics.CreateAPIView):
+    serializer_class = RegisterSerializer
+    permission_classes = [AllowAny]
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
@@ -34,7 +40,8 @@ class TripViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         vehicle = serializer.validated_data.get("vehicle")
         if vehicle and vehicle.owner_id != self.request.user.id:
-            raise PermissionError("Vehicle does not belong to this account")
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({"vehicle": "Vehicle does not belong to this account."})
         serializer.save(owner=self.request.user)
     @action(detail=True, methods=["post"])
     def points(self, request, pk=None):
@@ -70,7 +77,8 @@ class LocationShareViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         viewer = serializer.validated_data["viewer"]
         if viewer.id == self.request.user.id:
-            raise ValueError("You cannot share location with yourself.")
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({"viewer": "You cannot share location with yourself."})
         serializer.save(owner=self.request.user, expires_at=serializer.validated_data.get("expires_at", timezone.now() + timedelta(hours=24)))
     @action(detail=True, methods=["post"])
     def accept(self, request, pk=None):
