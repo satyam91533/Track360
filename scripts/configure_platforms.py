@@ -12,6 +12,10 @@ if manifest.exists():
         ("android.permission.INTERNET", None),
         ("android.permission.ACCESS_COARSE_LOCATION", None),
         ("android.permission.ACCESS_FINE_LOCATION", None),
+        ("android.permission.ACCESS_BACKGROUND_LOCATION", None),
+        ("android.permission.FOREGROUND_SERVICE", None),
+        ("android.permission.FOREGROUND_SERVICE_LOCATION", None),
+        ("android.permission.WAKE_LOCK", None),
     ]
     existing = {node.get(android + "name") for node in root.findall("uses-permission")}
     for name, _ in wanted:
@@ -32,4 +36,12 @@ if plist.exists():
 """
     if "NSLocationWhenInUseUsageDescription" not in content:
         content = content.replace("</dict>", additions + "</dict>")
-        plist.write_text(content, encoding="utf-8")
+    if "<key>UIBackgroundModes</key>" not in content:
+        background_modes = """
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
+"""
+        content = content.replace("</dict>", background_modes + "</dict>")
+    plist.write_text(content, encoding="utf-8")
