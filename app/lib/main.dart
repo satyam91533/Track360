@@ -416,22 +416,88 @@ class _TrackHomeState extends State<TrackHome> {
   ));
 
   void _showTrip(Trip trip) {
-    showModalBottomSheet(context: context, isScrollControlled: true, builder: (ctx) => SizedBox(height: MediaQuery.sizeOf(ctx).height * .72,
-      child: Column(children: [
-        Padding(padding: const EdgeInsets.all(16), child: Text('Journey • ${trip.distanceKm.toStringAsFixed(2)} km',
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-        Expanded(child: FlutterMap(options: MapOptions(
-          initialCenter: trip.points.isEmpty ? const LatLng(20.5937, 78.9629) : trip.points.first.coordinate,
-          initialZoom: 14,
-        ), children: [
-          TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.track360.app'),
-          if (trip.points.length > 1) PolylineLayer(polylines: [Polyline(points: trip.points.map((p) => p.coordinate).toList(), color: brand, strokeWidth: 5)]),
-          if (trip.points.isNotEmpty) MarkerLayer(markers: [
-            Marker(point: trip.points.first.coordinate, width: 30, height: 30, child: const Icon(Icons.flag, color: Colors.green, size: 28)),
-            Marker(point: trip.points.last.coordinate, width: 30, height: 30, child: const Icon(Icons.location_on, color: Colors.red, size: 28)),
-          ]),
-        ])),
-      ])));
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) {
+        var playbackIndex = 0;
+        var playing = false;
+        Timer? playbackTimer;
+        return StatefulBuilder(builder: (ctx, setSheetState) {
+          final visiblePoints = trip.points.take(playbackIndex + 1).map((p) => p.coordinate).toList();
+          final currentPoint = trip.points.isEmpty ? null : trip.points[playbackIndex.clamp(0, trip.points.length - 1)];
+          return SizedBox(
+            height: MediaQuery.sizeOf(ctx).height * .78,
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+                child: Text('Journey • ${trip.distanceKm.toStringAsFixed(2)} km',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
+              Expanded(child: FlutterMap(options: MapOptions(
+                initialCenter: trip.points.isEmpty ? const LatLng(20.5937, 78.9629) : trip.points.first.coordinate,
+                initialZoom: 14,
+              ), children: [
+                TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.track360.app'),
+                if (visiblePoints.length > 1)
+                  PolylineLayer(polylines: [Polyline(points: visiblePoints, color: brand, strokeWidth: 5)]),
+                if (trip.points.isNotEmpty) MarkerLayer(markers: [
+                  Marker(point: trip.points.first.coordinate, width: 30, height: 30,
+                    child: const Icon(Icons.flag, color: Colors.green, size: 28)),
+                  Marker(point: trip.points.last.coordinate, width: 30, height: 30,
+                    child: const Icon(Icons.location_on, color: Colors.red, size: 28)),
+                  if (currentPoint != null) Marker(point: currentPoint.coordinate, width: 40, height: 40,
+                    child: const Icon(Icons.navigation, color: brand, size: 32)),
+                ]),
+              ])),
+              if (trip.points.isNotEmpty) Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 14),
+                child: Column(children: [
+                  Text(currentPoint!.time.toLocal().toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Row(children: [
+                    IconButton(
+                      tooltip: playing ? 'Pause playback' : 'Play route',
+                      icon: Icon(playing ? Icons.pause_circle : Icons.play_circle, size: 34, color: brand),
+                      onPressed: () {
+                        if (playing) {
+                          playbackTimer?.cancel();
+                          setSheetState(() => playing = false);
+                          return;
+                        }
+                        if (playbackIndex >= trip.points.length - 1) playbackIndex = 0;
+                        setSheetState(() => playing = true);
+                        playbackTimer = Timer.periodic(const Duration(milliseconds: 650), (timer) {
+                          if (playbackIndex >= trip.points.length - 1) {
+                            timer.cancel();
+                            setSheetState(() => playing = false);
+                          } else {
+                            setSheetState(() => playbackIndex++);
+                          }
+                        });
+                      },
+                    ),
+                    Expanded(child: Slider(
+                      min: 0,
+                      max: (trip.points.length - 1).toDouble().clamp(1, double.infinity),
+                      value: playbackIndex.toDouble().clamp(0, (trip.points.length - 1).toDouble()),
+                      onChanged: (value) {
+                        playbackTimer?.cancel();
+                        setSheetState(() {
+                          playing = false;
+                          playbackIndex = value.round();
+                        });
+                      },
+                    )),
+                    Text('${playbackIndex + 1}/${trip.points.length}'),
+                  ]),
+                  Text('Route playback • drag the slider or press play', style: TextStyle(color: Colors.blueGrey.shade700)),
+                ]),
+              ),
+            ]),
+          );
+        });
+      },
+    ).whenComplete(() {});
   }
 
   Widget _morePage() => ListView(padding: const EdgeInsets.all(18), children: [
