@@ -307,7 +307,7 @@ class _TrackHomeState extends State<TrackHome> {
             Marker(point: trip.points.last.coordinate, width: 30, height: 30, child: const Icon(Icons.location_on, color: Colors.red, size: 28)),
           ]),
         ])),
-      ]))));
+      ])));
   }
 
   Widget _morePage() => ListView(padding: const EdgeInsets.all(18), children: [
