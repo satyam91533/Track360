@@ -23,6 +23,7 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
   bool registerMode = false;
   bool busy = false;
   bool signedIn = false;
+  int? currentUserId;
   String message = '';
   List<dynamic> shares = [];
   List<dynamic> fences = [];
@@ -89,8 +90,10 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
       final results = await Future.wait([
         api.getShares(), api.getGeofences(), api.getAlerts(), api.getAlertPreferences(),
       ]);
+      final myId = await api.currentUserId;
       if (!mounted) return;
       setState(() {
+        currentUserId = myId;
         shares = results[0] as List<dynamic>;
         fences = results[1] as List<dynamic>;
         alerts = results[2] as List<dynamic>;
@@ -237,17 +240,17 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
           final invited = item['invited_username'] ?? 'User';
           final accepted = item['accepted_at'] != null;
           final revoked = item['revoked_at'] != null;
-          final isIncoming = item['viewer']?.toString() != '';
+          final isIncoming = item['viewer']?.toString() == currentUserId?.toString();
           return ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text('$owner → $invited'),
             subtitle: Text(revoked ? 'Revoked' : accepted ? 'Accepted' : 'Waiting for acceptance'),
             trailing: Wrap(spacing: 4, children: [
-              if (!accepted && !revoked) IconButton(icon: const Icon(Icons.check), tooltip: 'Accept invitation',
+              if (isIncoming && !accepted && !revoked) IconButton(icon: const Icon(Icons.check), tooltip: 'Accept invitation',
                 onPressed: () async { await _run(() => api.acceptShare(id), 'Invitation accepted.'); await _refresh(); }),
-              if (accepted && !revoked) IconButton(icon: const Icon(Icons.location_on), tooltip: 'View shared location',
+              if (isIncoming && accepted && !revoked) IconButton(icon: const Icon(Icons.location_on), tooltip: 'View shared location',
                 onPressed: () => _showSharedLocation(id)),
-              if (!revoked) IconButton(icon: const Icon(Icons.block), tooltip: 'Revoke sharing',
+              if (!isIncoming && !revoked) IconButton(icon: const Icon(Icons.block), tooltip: 'Revoke sharing',
                 onPressed: () async { await _run(() => api.revokeShare(id), 'Sharing revoked.'); await _refresh(); }),
             ]),
           );
