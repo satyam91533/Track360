@@ -22,6 +22,7 @@ class TrackerDevice(models.Model):
     device_id = models.CharField(max_length=100, unique=True)
     token_hash = models.CharField(max_length=64)
     last_seen = models.DateTimeField(null=True, blank=True)
+    offline_alerted_at = models.DateTimeField(null=True, blank=True)
     last_latitude = models.FloatField(null=True, blank=True)
     last_longitude = models.FloatField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
