@@ -100,6 +100,8 @@ class LocationShareViewSet(viewsets.ModelViewSet):
         ping = LocationPing.objects.filter(owner=share.owner).first()
         if not ping:
             return Response({"detail": "No location is available yet."}, status=404)
+        if ping.recorded_at < timezone.now() - timedelta(minutes=10):
+            return Response({"detail": "The shared location is stale; the owner may have stopped tracking."}, status=404)
         return Response(LocationPingSerializer(ping).data)
 
     @action(detail=True, methods=["post"])
