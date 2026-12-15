@@ -631,9 +631,53 @@ class _TrackHomeState extends State<TrackHome> {
     )),
     const Card(child: ListTile(leading: Icon(Icons.workspace_premium), title: Text('Premium & Ads'),
       subtitle: Text('Plan and monetization options are being prepared. Billing and ad delivery are not active until provider accounts are configured.'))),
+    Card(child: ListTile(
+      leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+      title: const Text('About the Developer'),
+      subtitle: const Text('Meet the founder and learn about the vision behind Track360.'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => const AboutDeveloperPage(),
+      )),
+    )),
     const Card(child: ListTile(leading: Icon(Icons.settings), title: Text('Settings & privacy'),
       subtitle: Text('Location permission is requested when you start tracking. Trip history is stored locally; signed-in GPS updates are synced while tracking is active. You can revoke sharing invitations.'))),
     Card(child: ListTile(leading: const Icon(Icons.gps_fixed), title: const Text('GPS permission settings'),
       onTap: () => Geolocator.openAppSettings())),
   ]);
+}
+
+
+class AboutDeveloperPage extends StatelessWidget {
+  const AboutDeveloperPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('About the Developer')),
+    body: ListView(padding: const EdgeInsets.all(24), children: [
+      const SizedBox(height: 12),
+      const Center(child: CircleAvatar(radius: 48, child: Icon(Icons.person, size: 52))),
+      const SizedBox(height: 18),
+      const Center(child: Text('Satyam Dwivedi', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800))),
+      const Center(child: Text('Founder & Developer of Track360', style: TextStyle(color: Colors.blueGrey))),
+      const SizedBox(height: 24),
+      const Text('Hello! I’m Satyam Dwivedi, the creator of Track360. I believe technology should make everyday life smarter, safer, and more convenient.', style: TextStyle(fontSize: 16, height: 1.55)),
+      const SizedBox(height: 14),
+      const Text('Track360 is built with a vision to bring vehicle tracking, real-time location sharing, trip history, route tracking, and personal safety features together in one platform.', style: TextStyle(fontSize: 16, height: 1.55)),
+      const SizedBox(height: 14),
+      const Text('My goal is to create reliable, user-friendly technology that helps people stay connected, informed, and in control of their journeys.', style: TextStyle(fontSize: 16, height: 1.55)),
+      const SizedBox(height: 14),
+      const Text('I am continuously working to improve Track360 by introducing new features, strengthening privacy and security, and delivering a better user experience.', style: TextStyle(fontSize: 16, height: 1.55)),
+      const SizedBox(height: 20),
+      const Card(child: Padding(padding: EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('MY VISION', style: TextStyle(fontWeight: FontWeight.w800, color: brand)),
+        SizedBox(height: 6),
+        Text('To make every journey smarter, safer, and more connected.', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+      ]))),
+      const SizedBox(height: 18),
+      const Center(child: Text('Built with passion. Driven by innovation.', style: TextStyle(fontWeight: FontWeight.w700))),
+      const SizedBox(height: 8),
+      const Center(child: Text('Thank you for being a part of the Track360 journey!', textAlign: TextAlign.center)),
+    ]),
+  );
 }
