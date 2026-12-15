@@ -149,5 +149,6 @@ def device_ingest(request):
     device.last_latitude = ping.latitude
     device.last_longitude = ping.longitude
     device.last_seen = timezone.now()
-    device.save(update_fields=["last_latitude", "last_longitude", "last_seen"])
+    device.offline_alerted_at = None
+    device.save(update_fields=["last_latitude", "last_longitude", "last_seen", "offline_alerted_at"])
     return Response({"accepted": True, "received_at": device.last_seen}, status=201)
