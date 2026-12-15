@@ -83,6 +83,16 @@ class LocationShareViewSet(viewsets.ModelViewSet):
         share.save(update_fields=["accepted_at"])
         return Response({"accepted": True})
 
+    @action(detail=True, methods=["get"])
+    def location(self, request, pk=None):
+        share = self.get_object()
+        if share.viewer_id != request.user.id or not share.active:
+            return Response({"detail": "An accepted, active invitation is required."}, status=403)
+        ping = LocationPing.objects.filter(owner=share.owner).first()
+        if not ping:
+            return Response({"detail": "No location is available yet."}, status=404)
+        return Response(LocationPingSerializer(ping).data)
+
     @action(detail=True, methods=["post"])
     def revoke(self, request, pk=None):
         share = self.get_object()
