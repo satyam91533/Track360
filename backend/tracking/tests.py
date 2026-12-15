@@ -1,9 +1,10 @@
 from datetime import timedelta
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.utils import timezone
 from rest_framework.test import APITestCase
 from rest_framework import status
-from .models import Vehicle, Trip, LocationShare, LocationPing
+from .models import Vehicle, Trip, LocationShare, LocationPing, TrackerDevice, AlertEvent
 
 User = get_user_model()
 
@@ -102,3 +103,16 @@ class Track360ApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data["invited_username"], "viewer")
         self.assertIsNone(response.data["accepted_at"])
+
+
+    def test_offline_checker_creates_only_one_alert_per_offline_period(self):
+        vehicle = Vehicle.objects.create(owner=self.owner, name="Test bike")
+        TrackerDevice.objects.create(
+            vehicle=vehicle, device_id="tracker-test-001",
+            token_hash="a" * 64, last_seen=timezone.now() - timedelta(hours=1)
+        )
+        call_command("check_offline_devices", minutes=15)
+        call_command("check_offline_devices", minutes=15)
+        self.assertEqual(
+            AlertEvent.objects.filter(owner=self.owner, kind="device_offline").count(), 1
+        )
