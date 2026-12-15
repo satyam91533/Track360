@@ -1,0 +1,16 @@
+from rest_framework.routers import DefaultRouter
+from django.urls import path, include
+from .views import VehicleViewSet, TripViewSet, GeofenceViewSet, LocationShareViewSet, latest_location, my_latest_location, device_ingest
+
+router = DefaultRouter()
+router.register("vehicles", VehicleViewSet, basename="vehicle")
+router.register("trips", TripViewSet, basename="trip")
+router.register("geofences", GeofenceViewSet, basename="geofence")
+router.register("shares", LocationShareViewSet, basename="share")
+
+urlpatterns = [
+    path("", include(router.urls)),
+    path("location/", latest_location),
+    path("location/latest/", my_latest_location),
+    path("devices/ingest/", device_ingest),
+]
