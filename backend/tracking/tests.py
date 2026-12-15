@@ -116,3 +116,17 @@ class Track360ApiTests(APITestCase):
         self.assertEqual(
             AlertEvent.objects.filter(owner=self.owner, kind="device_offline").count(), 1
         )
+
+
+    def test_shared_location_rejects_stale_location_points(self):
+        share = LocationShare.objects.create(
+            owner=self.owner, viewer=self.viewer,
+            accepted_at=timezone.now(), expires_at=timezone.now() + timedelta(hours=12)
+        )
+        LocationPing.objects.create(
+            owner=self.owner, latitude=26.8025, longitude=84.5160,
+            recorded_at=timezone.now() - timedelta(minutes=20)
+        )
+        self.client.force_authenticate(self.viewer)
+        response = self.client.get(f"/api/shares/{share.id}/location/")
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
