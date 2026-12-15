@@ -52,3 +52,19 @@ class RegisterSerializer(serializers.ModelSerializer):
         return value
     def create(self, validated_data):
         return get_user_model().objects.create_user(**validated_data)
+
+
+from .models import AlertEvent, AlertPreference
+
+class AlertEventSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AlertEvent
+        fields = ["id", "kind", "message", "latitude", "longitude", "speed_kph", "acknowledged_at", "created_at"]
+        read_only_fields = fields
+
+
+class AlertPreferenceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AlertPreference
+        fields = ["speed_limit_kph", "enabled", "updated_at"]
+        read_only_fields = ["updated_at"]
