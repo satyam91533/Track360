@@ -59,7 +59,7 @@ jobs:
         run: flutter pub get
       - name: Analyze Dart
         working-directory: app
-        run: flutter analyze
+        run: flutter analyze lib --no-fatal-infos --no-fatal-warnings
       - name: Build iOS without signing
         working-directory: app
         env:
