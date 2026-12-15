@@ -95,8 +95,8 @@ class Track360Api {
   Future<void> createShare(String username) async {
     await _request('POST', 'shares/', body: {'viewer_username': username});
   }
-  Future<void> acceptShare(int id) async => _request('POST', 'shares/$id/accept/');
-  Future<void> revokeShare(int id) async => _request('POST', 'shares/$id/revoke/');
+  Future<void> acceptShare(int id) async { await _request('POST', 'shares/$id/accept/'); }
+  Future<void> revokeShare(int id) async { await _request('POST', 'shares/$id/revoke/'); }
   Future<Map<String, dynamic>> getSharedLocation(int id) async => _request('GET', 'shares/$id/location/');
 
   Future<List<dynamic>> getGeofences() async => (await _request('GET', 'geofences/'))['items'] as List<dynamic>;
@@ -120,5 +120,5 @@ class Track360Api {
   Future<void> updateAlertPreferences(int speedLimitKph) async {
     await _request('PATCH', 'alerts/preferences/', body: {'speed_limit_kph': speedLimitKph, 'enabled': true});
   }
-  Future<void> acknowledgeAlert(int id) async => _request('POST', 'alerts/$id/acknowledge/');
+  Future<void> acknowledgeAlert(int id) async { await _request('POST', 'alerts/$id/acknowledge/'); }
 }
