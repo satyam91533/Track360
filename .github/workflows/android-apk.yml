@@ -43,7 +43,9 @@ jobs:
           echo "Generated MainActivity:"
           find android/app/src/main -name 'MainActivity.*' -exec sh -c 'echo "--- $1"; cat "$1"' _ {} \;
           echo "Legacy embedding references:"
-          grep -R -n -E 'io\\.flutter\\.app|PluginRegistry\\.Registrar' android "$HOME/.pub-cache/hosted/pub.dev" || true
+          grep -R -n -E 'io[.]flutter[.]app|PluginRegistry[.]Registrar|flutterEmbedding' android "$HOME/.pub-cache/hosted/pub.dev" || true
+          echo "Android manifest:"
+          cat android/app/src/main/AndroidManifest.xml
 
       - name: Format Dart source
         working-directory: app
@@ -51,7 +53,7 @@ jobs:
 
       - name: Build release APK
         working-directory: app
-        run: flutter build apk --release
+        run: flutter build apk --release -v
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
