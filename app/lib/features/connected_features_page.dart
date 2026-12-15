@@ -278,6 +278,15 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
           contentPadding: EdgeInsets.zero,
           title: Text(f['name'].toString()),
           subtitle: Text('${f['latitude']}, ${f['longitude']} • ${f['radius_m']} m radius'),
+          trailing: IconButton(
+            icon: const Icon(Icons.delete_outline),
+            tooltip: 'Delete geofence',
+            onPressed: () async {
+              final id = int.tryParse(f['id'].toString());
+              if (id != null) await _run(() => api.deleteGeofence(id), 'Geofence deleted.');
+              await _refresh();
+            },
+          ),
         )),
       ]),
       _section('Speed alerts & notifications', Icons.speed, [
