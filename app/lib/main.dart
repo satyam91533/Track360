@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'features/connected_features_page.dart';
 
 void main() => runApp(const Track360App());
 
@@ -607,12 +608,17 @@ class _TrackHomeState extends State<TrackHome> {
 
   Widget _morePage() => ListView(padding: const EdgeInsets.all(18), children: [
     const Text('More', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-    const Card(child: ListTile(leading: Icon(Icons.people), title: Text('People sharing'),
-      subtitle: Text('Remote sharing with invitations and live server sync will be added with the secure backend.'))),
-    const Card(child: ListTile(leading: Icon(Icons.notifications_active), title: Text('Alerts'),
-      subtitle: Text('Geofence, overspeed and device-offline alerts need the alert service and/or a compatible tracker.'))),
-    const Card(child: ListTile(leading: Icon(Icons.workspace_premium), title: Text('Premium'),
-      subtitle: Text('Subscriptions and advertising will be integrated after the core tracking service is ready.'))),
+    Card(child: ListTile(
+      leading: const Icon(Icons.cloud_sync, color: brand),
+      title: const Text('Connect Track360 account'),
+      subtitle: const Text('Sign in, share location with accepted invitations, configure geofences and speed alerts.'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => const ConnectedFeaturesPage(),
+      )),
+    )),
+    const Card(child: ListTile(leading: Icon(Icons.workspace_premium), title: Text('Premium & Ads'),
+      subtitle: Text('Plan and monetization options are being prepared. Billing and ad delivery are not active until provider accounts are configured.'))),
     const Card(child: ListTile(leading: Icon(Icons.settings), title: Text('Settings & privacy'),
       subtitle: Text('Location permission is requested only when you start tracking. Saved trip data stays on this device in this build.'))),
     Card(child: ListTile(leading: const Icon(Icons.gps_fixed), title: const Text('GPS permission settings'),
