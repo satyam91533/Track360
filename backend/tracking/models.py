@@ -88,3 +88,32 @@ class LocationPing(models.Model):
     class Meta:
         ordering = ["-recorded_at"]
         indexes = [models.Index(fields=["owner", "-recorded_at"])]
+
+
+class AlertPreference(models.Model):
+    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="alert_preference")
+    speed_limit_kph = models.PositiveIntegerField(default=80)
+    enabled = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class AlertEvent(models.Model):
+    KINDS = [
+        ("geofence_enter", "Geofence entered"),
+        ("geofence_exit", "Geofence exited"),
+        ("overspeed", "Overspeed"),
+        ("device_offline", "Device offline"),
+    ]
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="alert_events")
+    geofence = models.ForeignKey(Geofence, on_delete=models.SET_NULL, null=True, blank=True)
+    kind = models.CharField(max_length=24, choices=KINDS)
+    message = models.CharField(max_length=240)
+    latitude = models.FloatField(null=True, blank=True)
+    longitude = models.FloatField(null=True, blank=True)
+    speed_kph = models.FloatField(null=True, blank=True)
+    acknowledged_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["owner", "-created_at"])]
