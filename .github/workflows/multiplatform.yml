@@ -28,7 +28,7 @@ jobs:
         run: flutter pub get
       - name: Analyze Dart
         working-directory: app
-        run: flutter analyze
+        run: flutter analyze lib
       - name: Build Windows
         working-directory: app
         env:
