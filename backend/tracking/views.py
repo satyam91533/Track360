@@ -92,6 +92,19 @@ class LocationShareViewSet(viewsets.ModelViewSet):
         share.save(update_fields=["accepted_at"])
         return Response({"accepted": True})
 
+    @action(detail=True, methods=["post"])
+    def reject(self, request, pk=None):
+        share = self.get_object()
+        if share.viewer_id != request.user.id:
+            return Response({"detail": "Only the invited person can reject."}, status=403)
+        if share.accepted_at is not None:
+            return Response({"detail": "An accepted invitation must be revoked by its owner."}, status=400)
+        if share.revoked_at or share.expires_at <= timezone.now():
+            return Response({"detail": "This invitation is no longer active."}, status=400)
+        share.revoked_at = timezone.now()
+        share.save(update_fields=["revoked_at"])
+        return Response({"rejected": True})
+
     @action(detail=True, methods=["get"])
     def location(self, request, pk=None):
         share = self.get_object()
