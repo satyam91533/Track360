@@ -38,20 +38,3 @@ jobs:
         run: python manage.py makemigrations --check --dry-run
       - name: API tests
         run: python manage.py test
-
-
-  deploy:
-    needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger Render deployment when configured
-        env:
-          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
-        run: |
-          if [ -n "$RENDER_DEPLOY_HOOK" ]; then
-            curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK"
-            echo "Render deployment triggered."
-          else
-            echo "RENDER_DEPLOY_HOOK is not configured; deployment skipped."
-          fi
