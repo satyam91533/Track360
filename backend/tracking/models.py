@@ -146,3 +146,21 @@ class FCMDevice(models.Model):
 
     class Meta:
         ordering = ["-updated_at"]
+
+
+class UserPresence(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="track360_presence")
+    last_seen = models.DateTimeField(default=timezone.now, db_index=True)
+
+
+class ChatMessage(models.Model):
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="track360_sent_messages")
+    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="track360_received_messages")
+    body = models.TextField(max_length=4000)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    seen_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        indexes = [models.Index(fields=["sender", "recipient", "created_at"]), models.Index(fields=["recipient", "sender", "created_at"])]
