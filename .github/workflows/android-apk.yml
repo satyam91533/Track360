@@ -76,11 +76,15 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Read app version
+        id: app-version
+        run: echo "version=$(sed -n 's/^version: //p' app/pubspec.yaml | cut -d+ -f1)" >> "$GITHUB_OUTPUT"
+
       - name: Publish latest APK for in-app updates
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: track360-latest
-          name: Track360 Latest
+          tag_name: v${{ steps.app-version.outputs.version }}
+          name: Track360 ${{ steps.app-version.outputs.version }}
           body: Latest Track360 Android APK. Open the app and choose Download update when prompted.
           files: app/build/app/outputs/flutter-apk/app-release.apk
           overwrite_files: true
