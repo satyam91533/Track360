@@ -93,29 +93,29 @@ if main_dart.exists():
     if "package:firebase_core/firebase_core.dart" not in dart:
         dart = dart.replace(
             "import 'package:flutter/material.dart';",
-            "import 'package:flutter/material.dart';\\n"
-            "import 'package:firebase_core/firebase_core.dart';\\n"
+            "import 'package:flutter/material.dart';\n"
+            "import 'package:firebase_core/firebase_core.dart';\n"
             "import 'package:firebase_messaging/firebase_messaging.dart';",
             1,
         )
     if "Future<void> _firebaseMessagingBackgroundHandler" not in dart:
         dart = dart.replace(
             "void main() => runApp(const Track360App());",
-            "Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {\\n"
-            "  await Firebase.initializeApp();\\n"
-            "}\\n\\n"
-            "Future<void> main() async {\\n"
-            "  WidgetsFlutterBinding.ensureInitialized();\\n"
-            "  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {\\n"
-            "    try {\\n"
-            "      await Firebase.initializeApp();\\n"
-            "      FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);\\n"
-            "      await FirebaseMessaging.instance.requestPermission(alert: true, badge: true, sound: true);\\n"
-            "    } catch (error) {\\n"
-            "      debugPrint('Firebase Messaging is not configured yet: $error');\\n"
-            "    }\\n"
-            "  }\\n"
-            "  runApp(const Track360App());\\n"
+            "Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {\n"
+            "  await Firebase.initializeApp();\n"
+            "}\n\n"
+            "Future<void> main() async {\n"
+            "  WidgetsFlutterBinding.ensureInitialized();\n"
+            "  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {\n"
+            "    try {\n"
+            "      await Firebase.initializeApp();\n"
+            "      FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);\n"
+            "      await FirebaseMessaging.instance.requestPermission(alert: true, badge: true, sound: true);\n"
+            "    } catch (error) {\n"
+            "      debugPrint('Firebase Messaging is not configured yet: $error');\n"
+            "    }\n"
+            "  }\n"
+            "  runApp(const Track360App());\n"
             "}",
             1,
         )
