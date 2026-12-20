@@ -84,8 +84,28 @@ class Track360App extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Track360', debugShowCheckedModeBanner: false,
-    theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: brand),
-      scaffoldBackgroundColor: const Color(0xFFF5F7FB)),
+    theme: ThemeData(
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(seedColor: brand, brightness: Brightness.light),
+      scaffoldBackgroundColor: const Color(0xFFF5F7FB),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xFFF5F7FB),
+        foregroundColor: Color(0xFF17233D),
+        elevation: 0,
+        centerTitle: false,
+      ),
+      cardTheme: CardThemeData(
+        color: Colors.white,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        margin: const EdgeInsets.symmetric(vertical: 6),
+      ),
+      navigationBarTheme: const NavigationBarThemeData(
+        backgroundColor: Colors.white,
+        indicatorColor: Color(0xFFE5ECFF),
+        elevation: 8,
+      ),
+    ),
     home: const TrackHome(),
   );
 }
