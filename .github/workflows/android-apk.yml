@@ -65,7 +65,7 @@ jobs:
         env:
           TRACK360_API_BASE_URL: ${{ secrets.TRACK360_API_BASE_URL }}
           TRACK360_GOOGLE_MAPS_EMBED_KEY: ${{ secrets.TRACK360_GOOGLE_MAPS_EMBED_KEY }}
-          TRACK360_VOICE_SIGNAL_URL: ${{ vars.TRACK360_VOICE_SIGNAL_URL }}
+          TRACK360_VOICE_SIGNAL_URL: https://track360-voice.satyamd823.workers.dev
         run: flutter build apk --release -v --dart-define=TRACK360_API_BASE_URL="$TRACK360_API_BASE_URL" --dart-define=TRACK360_VOICE_SIGNAL_URL="$TRACK360_VOICE_SIGNAL_URL" --dart-define=TRACK360_GOOGLE_MAPS_EMBED_KEY="$TRACK360_GOOGLE_MAPS_EMBED_KEY"
 
       - name: Upload APK
