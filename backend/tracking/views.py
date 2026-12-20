@@ -172,15 +172,26 @@ def device_ingest(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def authorize_voice_call(request):
-    """Authorize voice calls only between users with an accepted, active sharing relationship."""
+    """Authorize a socket only for the two accounts named by its live call invitation."""
     peer_id = request.query_params.get("peer_id")
+    room_id = request.query_params.get("room_id")
     try:
         peer_id = int(peer_id)
     except (TypeError, ValueError):
         return Response({"detail": "A valid peer_id is required."}, status=400)
     if peer_id == request.user.id:
         return Response({"detail": "You cannot call your own account."}, status=400)
+    if not room_id:
+        return Response({"detail": "A valid room_id is required."}, status=400)
     now = timezone.now()
+    invitation = CallInvitation.objects.filter(
+        room_id=room_id,
+        Q(caller=request.user, callee_id=peer_id) | Q(caller_id=peer_id, callee=request.user),
+        status__in=["pending", "accepted"],
+        expires_at__gt=now,
+    ).first()
+    if invitation is None:
+        return Response({"detail": "This call room is not assigned to these accounts or has expired."}, status=403)
     allowed = LocationShare.objects.filter(
         Q(owner=request.user, viewer_id=peer_id) | Q(owner_id=peer_id, viewer=request.user),
         accepted_at__isnull=False,
