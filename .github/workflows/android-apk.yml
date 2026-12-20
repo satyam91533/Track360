@@ -35,7 +35,18 @@ jobs:
           rm -rf android
           flutter create . --platforms=android,ios,web,windows --project-name track360 --org com.track360
 
-      - name: Configure location and internet permissions
+      - name: Add Firebase Android configuration
+        env:
+          FIREBASE_GOOGLE_SERVICES_JSON: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$FIREBASE_GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$FIREBASE_GOOGLE_SERVICES_JSON" > app/android/app/google-services.json
+            echo "Firebase Android configuration added from GitHub Actions secret."
+          else
+            echo "Firebase config secret is not set; push notifications will remain disabled in this build."
+          fi
+
+      - name: Configure location, internet and Firebase
         run: python scripts/configure_platforms.py
 
       - name: Install dependencies
