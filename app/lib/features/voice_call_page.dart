@@ -30,6 +30,34 @@ class VoiceCallPage extends StatefulWidget {
 }
 
 class _VoiceCallPageState extends State<VoiceCallPage> {
+  static const String _iceServersJson =
+      String.fromEnvironment('TRACK360_ICE_SERVERS_JSON');
+
+  static List<Map<String, dynamic>> _configuredIceServers() {
+    if (_iceServersJson.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(_iceServersJson);
+        if (decoded is List) {
+          final servers = decoded
+              .whereType<Map>()
+              .map((entry) => Map<String, dynamic>.from(entry))
+              .where((entry) {
+                final urls = entry['urls'];
+                return (urls is String && urls.trim().isNotEmpty) ||
+                    (urls is List && urls.isNotEmpty);
+              })
+              .toList();
+          if (servers.isNotEmpty) return servers;
+        }
+      } catch (_) {
+        // Ignore malformed optional configuration and keep the STUN fallback.
+      }
+    }
+    return [
+      {'urls': 'stun:stun.l.google.com:19302'},
+    ];
+  }
+
   final api = Track360Api.instance;
   RTCPeerConnection? peerConnection;
   MediaStream? localStream;
@@ -69,9 +97,10 @@ class _VoiceCallPageState extends State<VoiceCallPage> {
         'video': false,
       });
       peerConnection = await createPeerConnection({
-        'iceServers': [
-          {'urls': 'stun:stun.l.google.com:19302'},
-        ],
+        // Supply a TURN provider's ICE server list at build time when configured.
+        // Keep credentials out of source control. STUN remains a fallback only;
+        // reliable calls across restrictive mobile networks require TURN.
+        'iceServers': _configuredIceServers(),
         'sdpSemantics': 'unified-plan',
       });
       for (final track in localStream!.getTracks()) {
