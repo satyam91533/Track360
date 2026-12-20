@@ -198,10 +198,14 @@ class _ChatConversationPageState extends State<ChatConversationPage> {
 
   Future<void> _refresh() async {
     try {
+      await api.updateChatPresence(typingTo: input.text.trim().isEmpty ? null : widget.peerId);
       final data = await api.getChatMessages(widget.peerId);
+      final friends = await api.getChatContacts();
+      final friend = friends.cast<Map>().where((person) => (person['id'] as num).toInt() == widget.peerId).firstOrNull;
       if (!mounted) return;
       setState(() {
         messages = data;
+        peerTyping = friend?['typing'] == true;
         loading = false;
         error = '';
       });
