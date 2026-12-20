@@ -104,6 +104,20 @@ class Track360ApiTests(APITestCase):
         self.assertEqual(response.data["invited_username"], "viewer")
         self.assertIsNone(response.data["accepted_at"])
 
+    def test_invited_viewer_can_reject_location_share(self):
+        share = LocationShare.objects.create(
+            owner=self.owner, viewer=self.viewer,
+            expires_at=timezone.now() + timedelta(hours=12),
+        )
+        self.client.force_authenticate(self.viewer)
+        response = self.client.post(f"/api/shares/{share.id}/reject/", {}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        share.refresh_from_db()
+        self.assertIsNotNone(share.revoked_at)
+        self.client.force_authenticate(self.owner)
+        forbidden = self.client.post(f"/api/shares/{share.id}/reject/", {}, format="json")
+        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
 
     def test_offline_checker_creates_only_one_alert_per_offline_period(self):
         vehicle = Vehicle.objects.create(owner=self.owner, name="Test bike")
