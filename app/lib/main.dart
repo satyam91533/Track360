@@ -1009,7 +1009,7 @@ class AboutDeveloperPage extends StatelessWidget {
       const SizedBox(height: 24),
       const Text('Hello! I’m Satyam Dwivedi, the creator of Track360. I believe technology should make everyday life smarter, safer, and more convenient.', style: TextStyle(fontSize: 16, height: 1.55)),
       const SizedBox(height: 14),
-      const Text('Track360 is built with a vision to bring vehicle tracking, real-time location sharing, trip history, route tracking, and personal safety features together in one platform.', style: TextStyle(fontSize: 16, height: 1.55)),
+      const Text('Track360 is built to bring live location sharing, real-time friend chat, trip history, route tracking, and personal safety tools together in one simple platform.', style: TextStyle(fontSize: 16, height: 1.55)),
       const SizedBox(height: 14),
       const Text('My goal is to create reliable, user-friendly technology that helps people stay connected, informed, and in control of their journeys.', style: TextStyle(fontSize: 16, height: 1.55)),
       const SizedBox(height: 14),
