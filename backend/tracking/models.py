@@ -151,6 +151,8 @@ class FCMDevice(models.Model):
 class UserPresence(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="track360_presence")
     last_seen = models.DateTimeField(default=timezone.now, db_index=True)
+    typing_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="track360_typing_presence")
+    typing_at = models.DateTimeField(null=True, blank=True)
 
 
 class ChatMessage(models.Model):
