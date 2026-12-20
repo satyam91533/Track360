@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -108,8 +111,11 @@ class _TrackHomeState extends State<TrackHome> {
   bool updateChecking = false;
   bool updateAvailable = false;
   bool updateDialogShown = false;
+  bool updateDownloading = false;
+  double updateProgress = 0;
   String latestVersion = '';
   String updateDownloadUrl = '';
+  String downloadedApkPath = '';
 
   @override
   void initState() { super.initState(); _load(); }
@@ -200,24 +206,8 @@ class _TrackHomeState extends State<TrackHome> {
       });
       if (newer && download.startsWith('https://') && !updateDialogShown) {
         updateDialogShown = true;
-        await showDialog<void>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Track360 update available'),
-            content: Text('Version $latest is ready. Your current version is $current. Download the latest APK to update Track360.'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Later')),
-              FilledButton.icon(
-                onPressed: () async {
-                  Navigator.pop(dialogContext);
-                  await _downloadUpdate();
-                },
-                icon: const Icon(Icons.download),
-                label: const Text('Download update'),
-              ),
-            ],
-          ),
-        );
+        // Download in the background automatically; ask only before installation.
+        await _downloadUpdate();
       } else if (showWhenCurrent && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(newer ? 'Update available: $latestVersion' : 'Track360 is up to date.')),
@@ -247,14 +237,103 @@ class _TrackHomeState extends State<TrackHome> {
   }
 
   Future<void> _downloadUpdate() async {
+    if (updateDownloading || updateDownloadUrl.isEmpty) return;
     final uri = Uri.tryParse(updateDownloadUrl);
     if (uri == null || uri.scheme != 'https') return;
-    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (mounted && !opened) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open the APK download link.')),
-      );
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (mounted && !opened) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open the update link.')),
+        );
+      }
+      return;
     }
+
+    setState(() {
+      updateDownloading = true;
+      updateProgress = 0;
+    });
+    http.Client? client;
+    IOSink? sink;
+    try {
+      final directory = await getApplicationSupportDirectory();
+      final file = File('${directory.path}/Track360-update-$latestVersion.apk');
+      if (await file.exists() && await file.length() > 1024 * 1024) {
+        downloadedApkPath = file.path;
+      } else {
+        if (await file.exists()) await file.delete();
+        client = http.Client();
+        final response = await client.send(http.Request('GET', uri))
+            .timeout(const Duration(seconds: 30));
+        if (response.statusCode != 200) {
+          throw Exception('APK download returned HTTP ${response.statusCode}');
+        }
+        final total = response.contentLength ?? 0;
+        var received = 0;
+        sink = file.openWrite();
+        await for (final chunk in response.stream) {
+          sink.add(chunk);
+          received += chunk.length;
+          if (mounted && total > 0) {
+            setState(() => updateProgress = (received / total).clamp(0.0, 1.0));
+          }
+        }
+        await sink.flush();
+        await sink.close();
+        sink = null;
+        client.close();
+        client = null;
+        if (await file.length() < 1024 * 1024) {
+          await file.delete();
+          throw Exception('Downloaded APK is incomplete.');
+        }
+        downloadedApkPath = file.path;
+      }
+      if (!mounted) return;
+      setState(() {
+        updateDownloading = false;
+        updateProgress = 1;
+      });
+      await _showInstallUpdateDialog();
+    } catch (error) {
+      await sink?.close();
+      client?.close();
+      if (mounted) {
+        setState(() => updateDownloading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Update download failed. Please retry.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _showInstallUpdateDialog() async {
+    if (!mounted || downloadedApkPath.isEmpty) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Update downloaded'),
+        content: Text('Track360 $latestVersion is downloaded. Install it now?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Later'),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              Navigator.pop(dialogContext);
+              await OpenFilex.open(
+                downloadedApkPath,
+                type: 'application/vnd.android.package-archive',
+              );
+            },
+            icon: const Icon(Icons.system_update_alt),
+            label: const Text('Install update'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<bool> _checkPermission() async {
@@ -845,13 +924,25 @@ class _TrackHomeState extends State<TrackHome> {
     Card(child: ListTile(
       leading: Icon(updateAvailable ? Icons.system_update : Icons.system_update_alt, color: brand),
       title: Text(updateAvailable ? 'Update available • $latestVersion' : 'App updates'),
-      subtitle: Text(updateAvailable
-        ? 'A newer Track360 version is ready to download.'
-        : 'Current version is checked automatically when the app starts.'),
-      trailing: updateChecking
+      subtitle: Text(updateDownloading
+        ? 'Downloading update: ${(updateProgress * 100).round()}%'
+        : downloadedApkPath.isNotEmpty
+          ? 'Update downloaded. Tap to install.'
+          : updateAvailable
+            ? 'Update found. Download will start automatically.'
+            : 'Updates are checked automatically when the app starts.'),
+      trailing: updateDownloading
         ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
         : const Icon(Icons.chevron_right),
-      onTap: () => updateAvailable ? _downloadUpdate() : _checkForUpdates(showWhenCurrent: true),
+      onTap: () {
+        if (downloadedApkPath.isNotEmpty) {
+          _showInstallUpdateDialog();
+        } else if (updateAvailable) {
+          _downloadUpdate();
+        } else {
+          _checkForUpdates(showWhenCurrent: true);
+        }
+      },
     )),
     Card(child: ListTile(
       leading: const Icon(Icons.cloud_sync, color: brand),
