@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -75,3 +75,13 @@ jobs:
           path: app/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish latest APK for in-app updates
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: track360-latest
+          name: Track360 Latest
+          body: Latest Track360 Android APK. Open the app and choose Download update when prompted.
+          files: app/build/app/outputs/flutter-apk/app-release.apk
+          overwrite_files: true
+          make_latest: true
