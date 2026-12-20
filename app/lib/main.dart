@@ -170,7 +170,7 @@ class _TrackHomeState extends State<TrackHome> {
     updateChecking = true;
     try {
       final response = await http.get(
-        Uri.parse('https://api.github.com/repos/satyam91533/Track360/releases/tags/track360-latest'),
+        Uri.parse('https://api.github.com/repos/satyam91533/Track360/releases/latest'),
         headers: const {'Accept': 'application/vnd.github+json'},
       ).timeout(const Duration(seconds: 12));
       if (response.statusCode != 200) {
