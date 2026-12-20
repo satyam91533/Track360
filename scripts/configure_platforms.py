@@ -69,7 +69,7 @@ if google_services.exists() and settings_gradle.exists() and app_gradle.exists()
         if marker in settings:
             settings = settings.replace(
                 marker,
-                marker + '\\n    id("com.google.gms.google-services") version "4.4.4" apply false',
+                marker + '\n    id("com.google.gms.google-services") version "4.4.4" apply false',
                 1,
             )
             settings_gradle.write_text(settings, encoding="utf-8")
@@ -80,7 +80,7 @@ if google_services.exists() and settings_gradle.exists() and app_gradle.exists()
         if marker in app_build:
             app_build = app_build.replace(
                 marker,
-                marker + '\\n    id("com.google.gms.google-services")',
+                marker + '\n    id("com.google.gms.google-services")',
                 1,
             )
             app_gradle.write_text(app_build, encoding="utf-8")
