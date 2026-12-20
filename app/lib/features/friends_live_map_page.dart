@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../api/track360_api.dart';
+import 'google_maps_page.dart';
 
 class FriendsLiveMapPage extends StatefulWidget {
   const FriendsLiveMapPage({super.key, required this.shares, required this.currentUserId});
@@ -57,6 +58,7 @@ class _FriendsLiveMapPageState extends State<FriendsLiveMapPage> {
         errors.remove(id);
       } catch (e) {
         if (!mounted) return;
+        locations.remove(id);
         errors[id] = e.toString().replaceFirst('Exception: ', '');
       }
     }
@@ -146,7 +148,14 @@ class _FriendsLiveMapPageState extends State<FriendsLiveMapPage> {
                       subtitle: Text(location != null
                           ? 'Live • Updated: ${updated ?? 'just now'}'
                           : (error ?? (loading ? 'Getting location…' : 'Location unavailable'))),
-                      trailing: location == null ? const Icon(Icons.cloud_off) : const Icon(Icons.circle, color: Colors.green, size: 11),
+                      trailing: location == null ? const Icon(Icons.cloud_off) : IconButton(
+                        icon: const Icon(Icons.map_outlined),
+                        tooltip: 'Open location in Google Maps',
+                        onPressed: () => openGoogleMaps(context, LatLng(
+                          (location['latitude'] as num).toDouble(),
+                          (location['longitude'] as num).toDouble(),
+                        )),
+                      ),
                       onTap: location == null ? null : () {
                         mapController.move(
                           LatLng((location['latitude'] as num).toDouble(),

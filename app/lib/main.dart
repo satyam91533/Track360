@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -10,6 +11,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'features/connected_features_page.dart';
+import 'features/google_maps_page.dart';
 import 'api/track360_api.dart';
 
 void main() => runApp(const Track360App());
@@ -200,6 +202,12 @@ class _TrackHomeState extends State<TrackHome> {
         mapController.move(LatLng(p.latitude, p.longitude), 17);
       }, onError: (_) { if (mounted) setState(() => status = 'GPS signal interrupted'); });
       setState(() { tracking = true; status = 'Recording your route'; tab = 1; });
+      if (remoteSyncEnabled) {
+        unawaited(Track360Api.instance.submitLocation(
+          latitude: pos.latitude, longitude: pos.longitude, accuracy: pos.accuracy,
+          speedMps: pos.speed, heading: pos.heading,
+        ).catchError((_) {}));
+      }
       mapController.move(LatLng(pos.latitude, pos.longitude), 17);
     } catch (e) {
       setState(() => status = 'Unable to get GPS location. Try again.');
@@ -225,6 +233,70 @@ class _TrackHomeState extends State<TrackHome> {
       setState(() { current = p; status = 'Current location updated'; });
       mapController.move(LatLng(p.latitude, p.longitude), 16);
     } catch (_) { setState(() => status = 'Could not get current location'); }
+  }
+
+  Future<void> _shareLocation() async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Share my location'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'link'),
+            child: const ListTile(
+              leading: Icon(Icons.link), title: Text('Copy current location link'),
+              subtitle: Text('One-time Google Maps link for any messaging app.'),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'live'),
+            child: const ListTile(
+              leading: Icon(Icons.people_outline), title: Text('Manage live sharing'),
+              subtitle: Text('Invite a Track360 friend. You can revoke access.'),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'live') {
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => const ConnectedFeaturesPage(),
+      ));
+      return;
+    }
+    try {
+      if (!await _checkPermission() || !mounted) return;
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20),
+        ),
+      );
+      if (!mounted) return;
+      final point = LatLng(position.latitude, position.longitude);
+      setState(() { current = position; status = 'Current location updated'; });
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Copy location link?'),
+          content: const Text('Anyone who receives this link can view the coordinates. '
+              'It shares only this position, not live updates, and cannot be revoked after sending.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Copy link')),
+          ],
+        ),
+      );
+      if (accepted != true || !mounted) return;
+      await Clipboard.setData(ClipboardData(text: googleMapsUrl(point).toString()));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Location link copied. Paste it into WhatsApp, email or another chat.')),
+      );
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not get or copy your current location. Check device location settings and retry.')),
+      );
+    }
   }
 
   Future<void> _deleteTrip(Trip trip) async {
@@ -315,7 +387,16 @@ class _TrackHomeState extends State<TrackHome> {
         Row(children: [Expanded(child: Text(tracking ? 'Recording route • ${points.length} GPS points' : 'Live map • tracking stopped',
           style: const TextStyle(fontWeight: FontWeight.w700))),
           Text(tracking ? 'LIVE' : 'READY', style: TextStyle(color: tracking ? Colors.green : Colors.blueGrey, fontWeight: FontWeight.bold))]),
-        const SizedBox(height: 10), SizedBox(width: double.infinity, child: FilledButton.icon(
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 4, alignment: WrapAlignment.center, children: [
+          OutlinedButton.icon(
+            onPressed: () => openGoogleMaps(context, current == null ? null : LatLng(current!.latitude, current!.longitude)),
+            icon: const Icon(Icons.map_outlined), label: const Text('Google Maps'),
+          ),
+          OutlinedButton.icon(onPressed: _shareLocation,
+            icon: const Icon(Icons.share_location), label: const Text('Share location')),
+        ]),
+        const SizedBox(height: 8), SizedBox(width: double.infinity, child: FilledButton.icon(
           onPressed: tracking ? _stop : _start, icon: Icon(tracking ? Icons.stop : Icons.play_arrow),
           label: Text(tracking ? 'Stop and save trip' : 'Start recording route'))),
       ])),

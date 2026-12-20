@@ -6,7 +6,7 @@ Track360 is a privacy-first GPS and vehicle tracking project, starting in India.
 - Flutter client: Android first; iOS, Windows and Web platform folders can be generated.
 - Django REST API with JWT authentication.
 - PostgreSQL in deployment; SQLite for local development.
-- OpenStreetMap map tiles in the current mobile client.
+- OpenStreetMap live tracking and routes; Google Maps location snapshots via Maps URLs (Windows in-app WebView2 with browser fallback).
 - Device integration is protocol-based and requires a compatible GPS tracker with SIM/data.
 
 ## Implemented in the repository
@@ -24,9 +24,15 @@ Track360 is a privacy-first GPS and vehicle tracking project, starting in India.
 - Date filters and route playback.
 - Vehicle tracker provisioning and testing against actual tracker models/protocols.
 - Push notifications (FCM/APNs), automated device-offline monitoring and delivery. Server-side geofence/overspeed event creation is implemented, but it is not yet push-delivered.
-- Ads, premium billing, Google Maps provider, privacy/account deletion flows.
+- Ads, premium billing, native Google Maps live tracking provider, privacy/account deletion flows.
 - iOS and Windows builds are CI workflows; Apple signing, Windows installer packaging and store publishing remain.
 - Security, load, battery and physical-device testing.
+
+## Maps and sharing
+
+Open **Live Map → Google Maps** to browse the Google Maps website or view your last GPS fix. Windows 10 (1809+) and Windows 11 use Edge WebView2 when available; use the browser fallback if the in-app map cannot load. Android/iOS open Maps externally. This is a location snapshot, not a replacement for the Track360 live route map.
+
+**Live Map → Share location** provides two choices: copy a fresh GPS fix as a Google Maps link (no Track360 account required; anyone who receives it can see the snapshot), or manage permission-based live sharing with a Track360 friend (a configured HTTPS backend and sign-in are required). Start tracking after signing in to send ongoing updates. Google Maps receives coordinates only when the user confirms opening a location in Maps; copied links cannot be revoked after sending.
 
 ## Privacy and hardware requirements
 A phone shares its location only after the user grants OS permissions and explicitly starts tracking. Another person's location is visible only after that person accepts a share invitation; the owner can revoke it. Independent vehicle tracking requires a compatible powered GPS tracker and active SIM/data service. Track360 is not designed for covert tracking.

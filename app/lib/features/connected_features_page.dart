@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import '../api/track360_api.dart';
 import 'friends_live_map_page.dart';
+import 'google_maps_page.dart';
 import 'voice_call_page.dart';
 
 class ConnectedFeaturesPage extends StatefulWidget {
@@ -553,6 +554,8 @@ class _SharedLiveMapPageState extends State<SharedLiveMapPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
+        location = null;
+        updatedAt = null;
         status = e.toString().replaceFirst('Exception: ', '');
         loading = false;
       });
@@ -565,7 +568,15 @@ class _SharedLiveMapPageState extends State<SharedLiveMapPage> {
   Widget build(BuildContext context) {
     final center = location ?? const LatLng(20.5937, 78.9629);
     return Scaffold(
-      appBar: AppBar(title: const Text('Shared live location')),
+      appBar: AppBar(
+        title: const Text('Shared live location'),
+        actions: [
+          TextButton.icon(
+            onPressed: location == null ? null : () => openGoogleMaps(context, location),
+            icon: const Icon(Icons.map_outlined), label: const Text('Google Maps'),
+          ),
+        ],
+      ),
       body: Column(children: [
         Expanded(child: FlutterMap(
           mapController: mapController,
