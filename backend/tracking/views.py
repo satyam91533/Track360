@@ -12,8 +12,9 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import generics
 from .serializers import RegisterSerializer
-from .models import Vehicle, Trip, RoutePoint, LocationShare, Geofence, LocationPing, TrackerDevice, CallInvitation
+from .models import Vehicle, Trip, RoutePoint, LocationShare, Geofence, LocationPing, TrackerDevice, CallInvitation, FCMDevice
 from .alert_service import evaluate_location
+from .fcm import send_user_notification
 from .serializers import VehicleSerializer, TripSerializer, RoutePointSerializer, LocationShareSerializer, GeofenceSerializer, LocationPingSerializer
 
 User = get_user_model()
@@ -246,6 +247,10 @@ def call_invitations(request):
     invitation = CallInvitation.objects.create(
         caller=request.user, callee=peer, expires_at=now + timedelta(seconds=60)
     )
+    send_user_notification(
+        peer, f"Incoming call from {request.user.username}", "Open Track360 to answer the call.",
+        {"type": "incoming_call", "invitation_id": invitation.id, "room_id": str(invitation.room_id)},
+    )
     return Response({
         "id": invitation.id,
         "room_id": str(invitation.room_id),
@@ -279,3 +284,24 @@ def respond_call_invitation(request, invitation_id):
     invitation.save(update_fields=["status"])
     return Response({"id": invitation.id, "room_id": str(invitation.room_id), "status": invitation.status})
 
+
+
+@api_view(["POST", "DELETE"])
+@permission_classes([IsAuthenticated])
+def register_fcm_device(request):
+    """Register or remove this signed-in user's Firebase Cloud Messaging token."""
+    if request.method == "DELETE":
+        token = str(request.data.get("token", "")).strip()
+        if token:
+            FCMDevice.objects.filter(user=request.user, token=token).delete()
+        return Response({"registered": False})
+    token = str(request.data.get("token", "")).strip()
+    platform = str(request.data.get("platform", "android")).lower()
+    if not token or len(token) > 4096:
+        return Response({"detail": "A valid FCM token is required."}, status=400)
+    if platform not in ("android", "ios"):
+        return Response({"detail": "Platform must be android or ios."}, status=400)
+    device, _ = FCMDevice.objects.update_or_create(
+        token=token, defaults={"user": request.user, "platform": platform}
+    )
+    return Response({"registered": True, "platform": device.platform})
