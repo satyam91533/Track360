@@ -37,7 +37,6 @@ class _ChatPageState extends State<ChatPage> {
       return;
     }
     try {
-      await api.updateChatPresence();
       final result = await api.getChatContacts();
       if (mounted) setState(() { contacts = result; loading = false; error = ''; });
     } catch (e) {
