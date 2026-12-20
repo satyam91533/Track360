@@ -54,3 +54,69 @@ if plist.exists():
 """
         content = content.replace("</dict>", background_modes + "</dict>")
     plist.write_text(content, encoding="utf-8")
+
+
+# Configure Firebase only when the private google-services.json was supplied
+# by GitHub Actions. Never commit that file to the public repository.
+android_dir = Path("app/android")
+google_services = android_dir / "app/google-services.json"
+settings_gradle = android_dir / "settings.gradle.kts"
+app_gradle = android_dir / "app/build.gradle.kts"
+if google_services.exists() and settings_gradle.exists() and app_gradle.exists():
+    settings = settings_gradle.read_text(encoding="utf-8")
+    if 'id("com.google.gms.google-services")' not in settings:
+        marker = 'plugins {'
+        if marker in settings:
+            settings = settings.replace(
+                marker,
+                marker + '\\n    id("com.google.gms.google-services") version "4.4.4" apply false',
+                1,
+            )
+            settings_gradle.write_text(settings, encoding="utf-8")
+
+    app_build = app_gradle.read_text(encoding="utf-8")
+    if 'id("com.google.gms.google-services")' not in app_build:
+        marker = 'plugins {'
+        if marker in app_build:
+            app_build = app_build.replace(
+                marker,
+                marker + '\\n    id("com.google.gms.google-services")',
+                1,
+            )
+            app_gradle.write_text(app_build, encoding="utf-8")
+
+# Initialize Firebase Messaging on Android; other platforms remain unaffected
+# until their own Firebase app registrations are configured.
+main_dart = Path("app/lib/main.dart")
+if main_dart.exists():
+    dart = main_dart.read_text(encoding="utf-8")
+    if "package:firebase_core/firebase_core.dart" not in dart:
+        dart = dart.replace(
+            "import 'package:flutter/material.dart';",
+            "import 'package:flutter/material.dart';\\n"
+            "import 'package:firebase_core/firebase_core.dart';\\n"
+            "import 'package:firebase_messaging/firebase_messaging.dart';",
+            1,
+        )
+    if "Future<void> _firebaseMessagingBackgroundHandler" not in dart:
+        dart = dart.replace(
+            "void main() => runApp(const Track360App());",
+            "Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {\\n"
+            "  await Firebase.initializeApp();\\n"
+            "}\\n\\n"
+            "Future<void> main() async {\\n"
+            "  WidgetsFlutterBinding.ensureInitialized();\\n"
+            "  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {\\n"
+            "    try {\\n"
+            "      await Firebase.initializeApp();\\n"
+            "      FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);\\n"
+            "      await FirebaseMessaging.instance.requestPermission(alert: true, badge: true, sound: true);\\n"
+            "    } catch (error) {\\n"
+            "      debugPrint('Firebase Messaging is not configured yet: $error');\\n"
+            "    }\\n"
+            "  }\\n"
+            "  runApp(const Track360App());\\n"
+            "}",
+            1,
+        )
+    main_dart.write_text(dart, encoding="utf-8")
