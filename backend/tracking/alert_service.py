@@ -4,6 +4,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from .models import AlertEvent, AlertPreference, Geofence
+from .fcm import send_user_notification
 
 
 def distance_m(lat1, lon1, lat2, lon2):
@@ -32,7 +33,7 @@ def evaluate_location(ping):
                 previous.latitude, previous.longitude, fence.latitude, fence.longitude
             ) <= fence.radius_m
         if current_inside != previous_inside:
-            AlertEvent.objects.create(
+            event = AlertEvent.objects.create(
                 owner=ping.owner,
                 geofence=fence,
                 kind="geofence_enter" if current_inside else "geofence_exit",
@@ -40,6 +41,7 @@ def evaluate_location(ping):
                 latitude=ping.latitude,
                 longitude=ping.longitude,
             )
+            send_user_notification(ping.owner, "Track360 location alert", event.message, {"type": "location_alert", "alert_id": event.id, "kind": event.kind})
 
     preference, _ = AlertPreference.objects.get_or_create(owner=ping.owner)
     if preference.enabled and ping.speed_mps is not None:
@@ -49,7 +51,7 @@ def evaluate_location(ping):
                 owner=ping.owner, kind="overspeed", created_at__gte=now - timedelta(minutes=5)
             ).exists()
             if not recent:
-                AlertEvent.objects.create(
+                event = AlertEvent.objects.create(
                     owner=ping.owner,
                     kind="overspeed",
                     message=f"Speed limit exceeded: {speed_kph:.1f} km/h",
@@ -57,3 +59,4 @@ def evaluate_location(ping):
                     longitude=ping.longitude,
                     speed_kph=speed_kph,
                 )
+                send_user_notification(ping.owner, "Track360 overspeed alert", event.message, {"type": "location_alert", "alert_id": event.id, "kind": event.kind})
