@@ -327,9 +327,12 @@ def chat_contacts(request):
             if not allowed:
                 return Response({"detail": "Typing status is available only with an accepted friend."}, status=403)
             peer = User.objects.filter(id=peer_id).first()
-        UserPresence.objects.update_or_create(user=request.user, defaults={
-            "last_seen": now, "typing_to": peer, "typing_at": now if peer else None,
-        })
+        presence_defaults = {"last_seen": now}
+        # A heartbeat without typing_to refreshes online status but preserves
+        # an active typing indicator from the open conversation.
+        if "typing_to" in request.data:
+            presence_defaults.update({"typing_to": peer, "typing_at": now if peer else None})
+        UserPresence.objects.update_or_create(user=request.user, defaults=presence_defaults)
         return Response({"online": True, "last_seen": now})
     UserPresence.objects.update_or_create(user=request.user, defaults={"last_seen": now})
     ChatMessage.objects.filter(recipient=request.user, delivered_at__isnull=True).update(delivered_at=now)
