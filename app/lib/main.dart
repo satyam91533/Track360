@@ -18,6 +18,7 @@ void main() => runApp(const Track360App());
 
 const brand = Color(0xFF155EEF);
 const historyKey = 'track360_trip_history_v1';
+const activeTripKey = 'track360_active_trip_v1';
 const vehiclesKey = 'track360_vehicles_v1';
 
 class VehicleInfo {
@@ -115,6 +116,24 @@ class _TrackHomeState extends State<TrackHome> {
         final decoded = jsonDecode(raw) as List;
         trips.addAll(decoded.map((e) => Trip.fromJson(Map<String, dynamic>.from(e))));
       }
+      // Recover a trip that was interrupted by the app being closed or the phone restarting.
+      final interruptedRaw = prefs.getString(activeTripKey);
+      if (interruptedRaw != null) {
+        final interrupted = Trip.fromJson(
+          Map<String, dynamic>.from(jsonDecode(interruptedRaw) as Map),
+        );
+        if (interrupted.points.isNotEmpty &&
+            !trips.any((trip) => trip.id == interrupted.id)) {
+          interrupted.endedAt = DateTime.now();
+          trips.insert(0, interrupted);
+          status = 'Recovered an interrupted trip from this device';
+        }
+        await prefs.remove(activeTripKey);
+        await prefs.setString(
+          historyKey,
+          jsonEncode(trips.map((trip) => trip.toJson()).toList()),
+        );
+      }
       final savedVehicles = prefs.getString(vehiclesKey);
       if (savedVehicles != null) {
         final decodedVehicles = jsonDecode(savedVehicles) as List;
@@ -126,7 +145,14 @@ class _TrackHomeState extends State<TrackHome> {
 
   Future<void> _save() async {
     final prefs = await SharedPreferences.getInstance();
+    // Save the completed history and the currently recording trip separately.
+    // This prevents losing a route if Android closes Track360 before Stop is tapped.
     await prefs.setString(historyKey, jsonEncode(trips.map((t) => t.toJson()).toList()));
+    if (activeTrip != null && activeTrip!.points.isNotEmpty) {
+      await prefs.setString(activeTripKey, jsonEncode(activeTrip!.toJson()));
+    } else {
+      await prefs.remove(activeTripKey);
+    }
   }
 
   Future<bool> _checkPermission() async {
@@ -196,12 +222,18 @@ class _TrackHomeState extends State<TrackHome> {
         if (activeTrip != null) {
           final last = activeTrip!.points.last;
           final gap = Geolocator.distanceBetween(last.lat, last.lng, p.latitude, p.longitude);
-          if (gap >= 3 && p.accuracy <= 80) activeTrip!.points.add(point);
+          if (gap >= 3 && p.accuracy <= 80) {
+            activeTrip!.points.add(point);
+            // Save every accepted route point so interrupted recordings can be recovered.
+            unawaited(_save());
+          }
         }
         setState(() {});
         mapController.move(LatLng(p.latitude, p.longitude), 17);
       }, onError: (_) { if (mounted) setState(() => status = 'GPS signal interrupted'); });
       setState(() { tracking = true; status = 'Recording your route'; tab = 1; });
+      // Persist the first GPS fix immediately; don't wait for the next stream update.
+      await _save();
       if (remoteSyncEnabled) {
         unawaited(Track360Api.instance.submitLocation(
           latitude: pos.latitude, longitude: pos.longitude, accuracy: pos.accuracy,
@@ -219,7 +251,11 @@ class _TrackHomeState extends State<TrackHome> {
     positionSub = null;
     if (activeTrip != null) {
       activeTrip!.endedAt = DateTime.now();
-      if (activeTrip!.points.length > 1) trips.insert(0, activeTrip!);
+      // Keep even a short trip with one valid GPS fix in the history.
+      if (activeTrip!.points.isNotEmpty) {
+        trips.removeWhere((trip) => trip.id == activeTrip!.id);
+        trips.insert(0, activeTrip!);
+      }
       activeTrip = null;
       await _save();
     }
