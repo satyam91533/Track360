@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -102,6 +105,11 @@ class _TrackHomeState extends State<TrackHome> {
   final List<Trip> trips = [];
   final List<VehicleInfo> vehicles = [];
   final MapController mapController = MapController();
+  bool updateChecking = false;
+  bool updateAvailable = false;
+  bool updateDialogShown = false;
+  String latestVersion = '';
+  String updateDownloadUrl = '';
 
   @override
   void initState() { super.initState(); _load(); }
@@ -141,6 +149,7 @@ class _TrackHomeState extends State<TrackHome> {
       }
     } catch (_) { status = 'Could not read saved trip history'; }
     if (mounted) setState(() => loading = false);
+    unawaited(_checkForUpdates());
   }
 
   Future<void> _save() async {
@@ -152,6 +161,99 @@ class _TrackHomeState extends State<TrackHome> {
       await prefs.setString(activeTripKey, jsonEncode(activeTrip!.toJson()));
     } else {
       await prefs.remove(activeTripKey);
+    }
+  }
+
+
+  Future<void> _checkForUpdates({bool showWhenCurrent = false}) async {
+    if (updateChecking) return;
+    updateChecking = true;
+    try {
+      final response = await http.get(
+        Uri.parse('https://api.github.com/repos/satyam91533/Track360/releases/tags/track360-latest'),
+        headers: const {'Accept': 'application/vnd.github+json'},
+      ).timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) {
+        if (showWhenCurrent && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Could not check updates. Please try again later.')),
+          );
+        }
+        return;
+      }
+      final release = jsonDecode(response.body) as Map<String, dynamic>;
+      final assets = release['assets'] as List? ?? [];
+      final apk = assets.whereType<Map>().cast<Map<String, dynamic>>().where(
+        (asset) => asset['name']?.toString().toLowerCase().endsWith('.apk') == true,
+      ).firstOrNull;
+      if (apk == null) return;
+      final info = await PackageInfo.fromPlatform();
+      final current = info.version.split('+').first;
+      final latest = release['tag_name']?.toString().replaceFirst(RegExp(r'^v'), '').split('+').first ?? '';
+      final download = apk['browser_download_url']?.toString() ?? '';
+      final newer = _isVersionNewer(latest, current);
+      if (!mounted) return;
+      setState(() {
+        latestVersion = latest;
+        updateDownloadUrl = download;
+        updateAvailable = newer && download.startsWith('https://');
+      });
+      if (newer && download.startsWith('https://') && !updateDialogShown) {
+        updateDialogShown = true;
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Track360 update available'),
+            content: Text('Version $latest is ready. Your current version is $current. Download the latest APK to update Track360.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Later')),
+              FilledButton.icon(
+                onPressed: () async {
+                  Navigator.pop(dialogContext);
+                  await _downloadUpdate();
+                },
+                icon: const Icon(Icons.download),
+                label: const Text('Download update'),
+              ),
+            ],
+          ),
+        );
+      } else if (showWhenCurrent && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(newer ? 'Update available: $latestVersion' : 'Track360 is up to date.')),
+        );
+      }
+    } catch (_) {
+      if (showWhenCurrent && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Update check failed. Check your internet connection.')),
+        );
+      }
+    } finally {
+      updateChecking = false;
+    }
+  }
+
+  bool _isVersionNewer(String latest, String current) {
+    List<int> parts(String value) => value.split('.').map((part) => int.tryParse(part.replaceAll(RegExp(r'[^0-9].*'), '')) ?? 0).toList();
+    final a = parts(latest);
+    final b = parts(current);
+    for (var i = 0; i < (a.length > b.length ? a.length : b.length); i++) {
+      final av = i < a.length ? a[i] : 0;
+      final bv = i < b.length ? b[i] : 0;
+      if (av != bv) return av > bv;
+    }
+    return false;
+  }
+
+  Future<void> _downloadUpdate() async {
+    final uri = Uri.tryParse(updateDownloadUrl);
+    if (uri == null || uri.scheme != 'https') return;
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (mounted && !opened) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the APK download link.')),
+      );
     }
   }
 
@@ -740,6 +842,17 @@ class _TrackHomeState extends State<TrackHome> {
 
   Widget _morePage() => ListView(padding: const EdgeInsets.all(18), children: [
     const Text('More', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+    Card(child: ListTile(
+      leading: Icon(updateAvailable ? Icons.system_update : Icons.system_update_alt, color: brand),
+      title: Text(updateAvailable ? 'Update available • $latestVersion' : 'App updates'),
+      subtitle: Text(updateAvailable
+        ? 'A newer Track360 version is ready to download.'
+        : 'Current version is checked automatically when the app starts.'),
+      trailing: updateChecking
+        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+        : const Icon(Icons.chevron_right),
+      onTap: () => updateAvailable ? _downloadUpdate() : _checkForUpdates(showWhenCurrent: true),
+    )),
     Card(child: ListTile(
       leading: const Icon(Icons.cloud_sync, color: brand),
       title: const Text('Connect Track360 account'),
