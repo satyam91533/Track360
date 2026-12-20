@@ -305,3 +305,81 @@ def register_fcm_device(request):
         token=token, defaults={"user": request.user, "platform": platform}
     )
     return Response({"registered": True, "platform": device.platform})
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def chat_contacts(request):
+    from .models import UserPresence, ChatMessage
+    now = timezone.now()
+    if request.method == "POST":
+        UserPresence.objects.update_or_create(user=request.user, defaults={"last_seen": now})
+        return Response({"online": True, "last_seen": now})
+    UserPresence.objects.update_or_create(user=request.user, defaults={"last_seen": now})
+    ChatMessage.objects.filter(recipient=request.user, delivered_at__isnull=True).update(delivered_at=now)
+    shares = LocationShare.objects.filter(
+        Q(owner=request.user) | Q(viewer=request.user),
+        accepted_at__isnull=False, revoked_at__isnull=True, expires_at__gt=now,
+    ).select_related("owner", "viewer")
+    peers = {}
+    for share in shares:
+        peer = share.viewer if share.owner_id == request.user.id else share.owner
+        presence = UserPresence.objects.filter(user=peer).first()
+        latest = ChatMessage.objects.filter(
+            Q(sender=request.user, recipient=peer) | Q(sender=peer, recipient=request.user)
+        ).order_by("-created_at").first()
+        peers[peer.id] = {
+            "id": peer.id, "username": peer.username,
+            "online": bool(presence and presence.last_seen >= now - timedelta(minutes=2)),
+            "last_seen": presence.last_seen if presence else None,
+            "last_message": latest.body if latest else "",
+            "last_message_at": latest.created_at if latest else None,
+            "unread": ChatMessage.objects.filter(sender=peer, recipient=request.user, seen_at__isnull=True).count(),
+        }
+    return Response({"items": sorted(peers.values(), key=lambda item: item["username"].lower())})
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def chat_messages(request):
+    from .models import ChatMessage
+    try:
+        peer_id = int(request.query_params.get("peer_id") if request.method == "GET" else request.data.get("peer_id"))
+    except (TypeError, ValueError):
+        return Response({"detail": "A valid peer_id is required."}, status=400)
+    now = timezone.now()
+    connected = LocationShare.objects.filter(
+        Q(owner=request.user, viewer_id=peer_id) | Q(owner_id=peer_id, viewer=request.user),
+        accepted_at__isnull=False, revoked_at__isnull=True, expires_at__gt=now,
+    ).exists()
+    if not connected:
+        return Response({"detail": "Chat is available only with an accepted Track360 friend."}, status=403)
+    if request.method == "POST":
+        body = str(request.data.get("body", "")).strip()
+        if not body or len(body) > 4000:
+            return Response({"detail": "Message must contain 1 to 4000 characters."}, status=400)
+        try:
+            recipient = User.objects.get(id=peer_id)
+        except User.DoesNotExist:
+            return Response({"detail": "Friend not found."}, status=404)
+        msg = ChatMessage.objects.create(sender=request.user, recipient=recipient, body=body)
+        send_user_notification(recipient, f"New message from {request.user.username}", body[:120], {
+            "type": "chat_message", "sender_id": request.user.id, "message_id": msg.id,
+        })
+        return Response({
+            "id": msg.id, "sender_id": msg.sender_id, "recipient_id": msg.recipient_id,
+            "body": msg.body, "created_at": msg.created_at, "delivered_at": None, "seen_at": None,
+            "status": "sent",
+        }, status=201)
+    ChatMessage.objects.filter(sender_id=peer_id, recipient=request.user, seen_at__isnull=True).update(
+        delivered_at=now, seen_at=now
+    )
+    messages = ChatMessage.objects.filter(
+        Q(sender=request.user, recipient_id=peer_id) | Q(sender_id=peer_id, recipient=request.user)
+    ).order_by("-created_at")[:200]
+    return Response({"items": [{
+        "id": msg.id, "sender_id": msg.sender_id, "recipient_id": msg.recipient_id,
+        "body": msg.body, "created_at": msg.created_at, "delivered_at": msg.delivered_at,
+        "seen_at": msg.seen_at,
+        "status": "seen" if msg.seen_at else "delivered" if msg.delivered_at else "sent",
+    } for msg in reversed(list(messages))]})
