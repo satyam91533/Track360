@@ -35,6 +35,7 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
   List<dynamic> fences = [];
   List<dynamic> alerts = [];
   Timer? callPollTimer;
+  Timer? sharePollTimer;
   bool incomingDialogShowing = false;
   final Set<int> handledIncomingCalls = <int>{};
 
@@ -56,6 +57,7 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
     fenceRadius.dispose();
     speedLimit.dispose();
     callPollTimer?.cancel();
+    sharePollTimer?.cancel();
     super.dispose();
   }
 
@@ -69,6 +71,7 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
       setState(() => signedIn = true);
       await _refresh();
       _startCallPolling();
+      _startSharePolling();
     }
   }
 
@@ -94,7 +97,23 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
       if (mounted) setState(() => signedIn = true);
       await _refresh();
       _startCallPolling();
+      _startSharePolling();
     }, 'Connected to Track360 server.');
+  }
+
+  void _startSharePolling() {
+    sharePollTimer?.cancel();
+    sharePollTimer = Timer.periodic(const Duration(seconds: 10), (_) => _refreshSharesOnly());
+  }
+
+  Future<void> _refreshSharesOnly() async {
+    if (!signedIn || !mounted) return;
+    try {
+      final latest = await api.getShares();
+      if (mounted) setState(() => shares = latest);
+    } catch (_) {
+      // Preserve the current invitation list during temporary network failures.
+    }
   }
 
   Future<void> _refresh() async {
@@ -324,6 +343,7 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
           if (signedIn) IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
           if (signedIn) IconButton(onPressed: () async {
             callPollTimer?.cancel();
+            sharePollTimer?.cancel();
             await api.signOut();
             if (mounted) setState(() { signedIn = false; message = 'Signed out.'; });
           }, icon: const Icon(Icons.logout)),
@@ -396,8 +416,12 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
             title: Text('$owner → $invited'),
             subtitle: Text(revoked ? 'Revoked' : accepted ? 'Accepted' : 'Waiting for acceptance'),
             trailing: Wrap(spacing: 2, children: [
-              if (isIncoming && !accepted && !revoked) IconButton(icon: const Icon(Icons.check), tooltip: 'Accept invitation',
-                onPressed: () async { await _run(() => api.acceptShare(id), 'Invitation accepted.'); await _refresh(); }),
+              if (isIncoming && !accepted && !revoked) ...[
+                IconButton(icon: const Icon(Icons.check_circle_outline), tooltip: 'Accept invitation',
+                  onPressed: () async { await _run(() => api.acceptShare(id), 'Invitation accepted.'); await _refresh(); }),
+                IconButton(icon: const Icon(Icons.cancel_outlined), tooltip: 'Reject invitation',
+                  onPressed: () async { await _run(() => api.rejectShare(id), 'Invitation rejected.'); await _refresh(); }),
+              ],
               if (isIncoming && accepted && !revoked) IconButton(icon: const Icon(Icons.location_on), tooltip: 'Open live shared map',
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => SharedLiveMapPage(shareId: id),
