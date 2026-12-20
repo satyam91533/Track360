@@ -52,3 +52,5 @@ jobs:
       - name: Explain skipped deployment
         if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
         run: echo "Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets to enable automatic Worker deployment."
+
+# Re-trigger deployment after Cloudflare repository secrets were configured.
