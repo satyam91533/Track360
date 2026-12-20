@@ -108,6 +108,14 @@ class Track360Api {
     await signIn(username, password);
   }
 
+  Future<void> registerPushToken(String token, {String platform = 'android'}) async {
+    await _request('POST', 'notifications/device/', body: {'token': token, 'platform': platform});
+  }
+
+  Future<void> unregisterPushToken(String token) async {
+    await _request('DELETE', 'notifications/device/', body: {'token': token});
+  }
+
   Future<void> signOut() async {
     await _storage.delete(key: _tokenKey);
     await _storage.delete(key: _refreshKey);
