@@ -12,6 +12,6 @@
     { "tag": "v1", "new_sqlite_classes": ["CallRoom"] }
   ],
   "vars": {
-    "TRACK360_API_ORIGIN": "https://YOUR-TRACK360-API-DOMAIN"
+    "TRACK360_API_ORIGIN": "https://track360-api-production.up.railway.app"
   }
 }
