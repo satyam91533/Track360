@@ -232,3 +232,24 @@ class Track360ApiTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
+
+
+    def test_friend_chat_persists_messages_and_seen_receipts(self):
+        LocationShare.objects.create(
+            owner=self.owner, viewer=self.viewer,
+            accepted_at=timezone.now(), expires_at=timezone.now() + timedelta(hours=12),
+        )
+        self.client.force_authenticate(self.owner)
+        sent = self.client.post("/api/chat/messages/", {
+            "peer_id": self.viewer.id, "body": "Hello friend"
+        }, format="json")
+        self.assertEqual(sent.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(sent.data["status"], "sent")
+        self.client.force_authenticate(self.viewer)
+        contacts = self.client.get("/api/chat/contacts/")
+        self.assertEqual(contacts.status_code, status.HTTP_200_OK)
+        self.assertEqual(contacts.data["items"][0]["unread"], 1)
+        received = self.client.get(f"/api/chat/messages/?peer_id={self.owner.id}")
+        self.assertEqual(received.status_code, status.HTTP_200_OK)
+        self.assertEqual(received.data["items"][0]["body"], "Hello friend")
+        self.assertEqual(received.data["items"][0]["status"], "seen")
