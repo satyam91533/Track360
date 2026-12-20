@@ -138,6 +138,15 @@ class Track360Api {
     });
   }
 
+  Future<List<dynamic>> getChatContacts() async => (await _request('GET', 'chat/contacts/'))['items'] as List<dynamic>;
+  Future<void> updateChatPresence({int? typingTo}) async {
+    await _request('POST', 'chat/contacts/', body: {'typing_to': typingTo});
+  }
+  Future<List<dynamic>> getChatMessages(int peerId) async =>
+      (await _request('GET', 'chat/messages/?peer_id=$peerId'))['items'] as List<dynamic>;
+  Future<Map<String, dynamic>> sendChatMessage(int peerId, String body) async =>
+      _request('POST', 'chat/messages/', body: {'peer_id': peerId, 'body': body});
+
   Future<List<dynamic>> getCallInvitations() async =>
       (await _request('GET', 'calls/invitations/'))['items'] as List<dynamic>;
   Future<Map<String, dynamic>> createCallInvitation(int peerId) async =>
