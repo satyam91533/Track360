@@ -56,12 +56,17 @@ jobs:
         working-directory: app
         run: dart format lib
 
+      - name: Test Google Maps URLs
+        working-directory: app
+        run: flutter test test/google_maps_url_test.dart
+
       - name: Build release APK
         working-directory: app
         env:
           TRACK360_API_BASE_URL: ${{ secrets.TRACK360_API_BASE_URL }}
+          TRACK360_GOOGLE_MAPS_EMBED_KEY: ${{ secrets.TRACK360_GOOGLE_MAPS_EMBED_KEY }}
           TRACK360_VOICE_SIGNAL_URL: ${{ vars.TRACK360_VOICE_SIGNAL_URL }}
-        run: flutter build apk --release -v --dart-define=TRACK360_API_BASE_URL="$TRACK360_API_BASE_URL" --dart-define=TRACK360_VOICE_SIGNAL_URL="$TRACK360_VOICE_SIGNAL_URL"
+        run: flutter build apk --release -v --dart-define=TRACK360_API_BASE_URL="$TRACK360_API_BASE_URL" --dart-define=TRACK360_VOICE_SIGNAL_URL="$TRACK360_VOICE_SIGNAL_URL" --dart-define=TRACK360_GOOGLE_MAPS_EMBED_KEY="$TRACK360_GOOGLE_MAPS_EMBED_KEY"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

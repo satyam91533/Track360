@@ -390,7 +390,10 @@ class _TrackHomeState extends State<TrackHome> {
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 4, alignment: WrapAlignment.center, children: [
           OutlinedButton.icon(
-            onPressed: () => openGoogleMaps(context, current == null ? null : LatLng(current!.latitude, current!.longitude)),
+            onPressed: () => openGoogleMaps(context,
+              current == null ? null : LatLng(current!.latitude, current!.longitude),
+              onShare: _shareLocation,
+            ),
             icon: const Icon(Icons.map_outlined), label: const Text('Google Maps'),
           ),
           OutlinedButton.icon(onPressed: _shareLocation,

@@ -6,7 +6,7 @@ Track360 is a privacy-first GPS and vehicle tracking project, starting in India.
 - Flutter client: Android first; iOS, Windows and Web platform folders can be generated.
 - Django REST API with JWT authentication.
 - PostgreSQL in deployment; SQLite for local development.
-- OpenStreetMap live tracking and routes; Google Maps location snapshots via Maps URLs (Windows in-app WebView2 with browser fallback).
+- OpenStreetMap live tracking and routes; Google Maps location snapshots inside Track360 on Android, iOS and Windows.
 - Device integration is protocol-based and requires a compatible GPS tracker with SIM/data.
 
 ## Implemented in the repository
@@ -30,7 +30,9 @@ Track360 is a privacy-first GPS and vehicle tracking project, starting in India.
 
 ## Maps and sharing
 
-Open **Live Map → Google Maps** to browse the Google Maps website or view your last GPS fix. Windows 10 (1809+) and Windows 11 use Edge WebView2 when available; use the browser fallback if the in-app map cannot load. Android/iOS open Maps externally. This is a location snapshot, not a replacement for the Track360 live route map.
+Open **Live Map → Google Maps** to browse the Google Maps website inside Track360 or view your last GPS fix. Android and iOS use their system WebView; Windows 10 (1809+) and Windows 11 use Edge WebView2. No external Maps application is launched. The in-app view requires internet access and a compatible system WebView. This is a location snapshot, not a replacement for the Track360 live route map.
+
+For the officially supported Google Maps Embed API view, enable Maps Embed API in a Google Cloud project, then set the GitHub Actions secret `TRACK360_GOOGLE_MAPS_EMBED_KEY` to a dedicated client API key restricted to that API. Users should understand that API keys in distributed client builds can be extracted; never use a server credential. The optional configured embed centers the map on the selected GPS fix. Without the key, the app tries the public Maps website in its built-in WebView; actual website behavior on each device must be verified. If Google content cannot load, return to Track360's live map rather than opening any outside app.
 
 **Live Map → Share location** provides two choices: copy a fresh GPS fix as a Google Maps link (no Track360 account required; anyone who receives it can see the snapshot), or manage permission-based live sharing with a Track360 friend (a configured HTTPS backend and sign-in are required). Start tracking after signing in to send ongoing updates. Google Maps receives coordinates only when the user confirms opening a location in Maps; copied links cannot be revoked after sending.
 

@@ -1,7 +1,7 @@
 name: track360
 description: Track360 live GPS and vehicle tracking application.
 publish_to: "none"
-version: 0.4.0+4
+version: 0.4.1+5
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -19,7 +19,7 @@ dependencies:
   flutter_secure_storage: ^9.2.2
   flutter_webrtc: ^1.8.0
   web_socket_channel: ^3.0.3
-  url_launcher: ^6.3.1
+  webview_flutter: ^4.13.0
   webview_windows: ^0.4.0
 
 dev_dependencies:

@@ -36,8 +36,9 @@ jobs:
         working-directory: app
         env:
           TRACK360_API_BASE_URL: ${{ secrets.TRACK360_API_BASE_URL }}
+          TRACK360_GOOGLE_MAPS_EMBED_KEY: ${{ secrets.TRACK360_GOOGLE_MAPS_EMBED_KEY }}
           TRACK360_VOICE_SIGNAL_URL: ${{ vars.TRACK360_VOICE_SIGNAL_URL }}
-        run: flutter build windows --release "--dart-define=TRACK360_API_BASE_URL=$env:TRACK360_API_BASE_URL" "--dart-define=TRACK360_VOICE_SIGNAL_URL=$env:TRACK360_VOICE_SIGNAL_URL"
+        run: flutter build windows --release "--dart-define=TRACK360_API_BASE_URL=$env:TRACK360_API_BASE_URL" "--dart-define=TRACK360_VOICE_SIGNAL_URL=$env:TRACK360_VOICE_SIGNAL_URL" "--dart-define=TRACK360_GOOGLE_MAPS_EMBED_KEY=$env:TRACK360_GOOGLE_MAPS_EMBED_KEY"
       - uses: actions/upload-artifact@v4
         with:
           name: Track360-Windows
@@ -64,11 +65,15 @@ jobs:
       - name: Analyze Dart
         working-directory: app
         run: flutter analyze lib --no-fatal-infos --no-fatal-warnings
+      - name: Test Google Maps URLs
+        working-directory: app
+        run: flutter test test/google_maps_url_test.dart
       - name: Build iOS without signing
         working-directory: app
         env:
           TRACK360_API_BASE_URL: ${{ secrets.TRACK360_API_BASE_URL }}
-        run: flutter build ios --release --no-codesign --dart-define=TRACK360_API_BASE_URL="$TRACK360_API_BASE_URL"
+          TRACK360_GOOGLE_MAPS_EMBED_KEY: ${{ secrets.TRACK360_GOOGLE_MAPS_EMBED_KEY }}
+        run: flutter build ios --release --no-codesign --dart-define=TRACK360_API_BASE_URL="$TRACK360_API_BASE_URL" --dart-define=TRACK360_GOOGLE_MAPS_EMBED_KEY="$TRACK360_GOOGLE_MAPS_EMBED_KEY"
       - uses: actions/upload-artifact@v4
         with:
           name: Track360-iOS-Unsigned
