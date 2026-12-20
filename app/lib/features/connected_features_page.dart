@@ -393,6 +393,34 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
       ),
       if (message.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 8),
         child: Text(message, style: const TextStyle(color: Colors.blueGrey))),
+      _section('Voice calling', Icons.call, [
+        const Text('Make an internet voice call to a friend after your sharing invitation is accepted.'),
+        const SizedBox(height: 8),
+        if (!shares.any((item) => item is Map && item['accepted_at'] != null && item['revoked_at'] == null))
+          const ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.info_outline),
+            title: Text('No connected friends available'),
+            subtitle: Text('Invite a Track360 username below. Once they accept, their Call button will appear here.'),
+          )
+        else
+          ...shares.where((item) => item is Map && item['accepted_at'] != null && item['revoked_at'] == null).map((item) {
+            final isIncoming = item['viewer']?.toString() == currentUserId?.toString();
+            final peerId = int.tryParse((isIncoming ? item['owner'] : item['viewer']).toString());
+            final peerName = (isIncoming ? item['owner_username'] : item['invited_username'])?.toString() ?? 'Track360 friend';
+            return ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const CircleAvatar(child: Icon(Icons.person)),
+              title: Text(peerName),
+              subtitle: const Text('Connected Track360 friend'),
+              trailing: FilledButton.icon(
+                onPressed: peerId == null ? null : () => _startCall(peerId, peerName),
+                icon: const Icon(Icons.call),
+                label: const Text('Call'),
+              ),
+            );
+          }),
+      ]),
       _section('People sharing', Icons.people, [
         TextField(controller: inviteUsername, decoration: const InputDecoration(
           labelText: 'Invite by Track360 username', helperText: 'The other person must have a Track360 account.')),
