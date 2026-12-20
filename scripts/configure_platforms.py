@@ -17,6 +17,7 @@ if manifest.exists():
         ("android.permission.FOREGROUND_SERVICE_LOCATION", None),
         ("android.permission.WAKE_LOCK", None),
         ("android.permission.RECORD_AUDIO", None),
+        ("android.permission.MODIFY_AUDIO_SETTINGS", None),
     ]
     existing = {node.get(android + "name") for node in root.findall("uses-permission")}
     for name, _ in wanted:
