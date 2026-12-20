@@ -185,8 +185,8 @@ def authorize_voice_call(request):
         return Response({"detail": "A valid room_id is required."}, status=400)
     now = timezone.now()
     invitation = CallInvitation.objects.filter(
-        room_id=room_id,
         Q(caller=request.user, callee_id=peer_id) | Q(caller_id=peer_id, callee=request.user),
+        room_id=room_id,
         status__in=["pending", "accepted"],
         expires_at__gt=now,
     ).first()
