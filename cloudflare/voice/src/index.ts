@@ -30,7 +30,7 @@ export default {
 
     // The Django API validates the JWT and checks that both accounts have an
     // accepted, active Track360 friendship/sharing relationship.
-    const auth = await fetch(new URL("/api/calls/authorize/?peer_id=" + peerId, env.TRACK360_API_ORIGIN), {
+    const auth = await fetch(new URL("/api/calls/authorize/?peer_id=" + peerId + "&room_id=" + encodeURIComponent(roomId), env.TRACK360_API_ORIGIN), {
       headers: { Authorization: "Bearer " + token, Accept: "application/json" },
     });
     if (!auth.ok) return new Response(await auth.text(), { status: auth.status });
