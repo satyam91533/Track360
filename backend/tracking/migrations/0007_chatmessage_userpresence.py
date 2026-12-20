@@ -36,10 +36,10 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="chatmessage",
-            index=models.Index(fields=["sender", "recipient", "created_at"], name="tracking_ch_sender__e9d1f2_idx"),
+            index=models.Index(fields=["sender", "recipient", "created_at"], name="tracking_ch_sender__9e5bb0_idx"),
         ),
         migrations.AddIndex(
             model_name="chatmessage",
-            index=models.Index(fields=["recipient", "sender", "created_at"], name="tracking_ch_recipie_68df55_idx"),
+            index=models.Index(fields=["recipient", "sender", "created_at"], name="tracking_ch_recipie_05e193_idx"),
         ),
     ]
