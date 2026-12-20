@@ -116,7 +116,7 @@ class TrackHome extends StatefulWidget {
   State<TrackHome> createState() => _TrackHomeState();
 }
 
-class _TrackHomeState extends State<TrackHome> {
+class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
   int tab = 0;
   bool loading = true;
   bool tracking = false;
@@ -138,10 +138,39 @@ class _TrackHomeState extends State<TrackHome> {
   String updateDownloadUrl = '';
   String downloadedApkPath = '';
 
+  Timer? presenceHeartbeat;
+
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _load();
+    presenceHeartbeat = Timer.periodic(const Duration(seconds: 45), (_) => _sendPresenceHeartbeat());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sendPresenceHeartbeat());
+  }
+
   @override
-  void dispose() { positionSub?.cancel(); super.dispose(); }
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _sendPresenceHeartbeat();
+  }
+
+  Future<void> _sendPresenceHeartbeat() async {
+    try {
+      if (await Track360Api.instance.isSignedIn) {
+        await Track360Api.instance.heartbeatChatPresence();
+      }
+    } catch (_) {
+      // Presence is best-effort; it must never interrupt tracking or navigation.
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    presenceHeartbeat?.cancel();
+    positionSub?.cancel();
+    super.dispose();
+  }
 
   Future<void> _load() async {
     try {
