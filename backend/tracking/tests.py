@@ -145,20 +145,33 @@ class Track360ApiTests(APITestCase):
         response = self.client.get(f"/api/shares/{share.id}/location/")
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
-    def test_voice_call_requires_accepted_active_friendship(self):
+    def test_voice_call_socket_requires_matching_live_invitation_and_friendship(self):
         share = LocationShare.objects.create(
             owner=self.owner, viewer=self.viewer,
             accepted_at=timezone.now(),
             expires_at=timezone.now() + timedelta(hours=12),
         )
+        invitation = CallInvitation.objects.create(
+            caller=self.owner, callee=self.viewer,
+            expires_at=timezone.now() + timedelta(seconds=60),
+        )
         self.client.force_authenticate(self.owner)
-        allowed = self.client.get(f"/api/calls/authorize/?peer_id={self.viewer.id}")
+        allowed = self.client.get(
+            f"/api/calls/authorize/?peer_id={self.viewer.id}&room_id={invitation.room_id}"
+        )
         self.assertEqual(allowed.status_code, status.HTTP_200_OK)
         self.assertTrue(allowed.data["allowed"])
 
+        wrong_room = self.client.get(
+            f"/api/calls/authorize/?peer_id={self.viewer.id}&room_id=00000000-0000-0000-0000-000000000000"
+        )
+        self.assertEqual(wrong_room.status_code, status.HTTP_403_FORBIDDEN)
+
         share.revoked_at = timezone.now()
         share.save(update_fields=["revoked_at"])
-        denied = self.client.get(f"/api/calls/authorize/?peer_id={self.viewer.id}")
+        denied = self.client.get(
+            f"/api/calls/authorize/?peer_id={self.viewer.id}&room_id={invitation.room_id}"
+        )
         self.assertEqual(denied.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_voice_call_rejects_unaccepted_friendship(self):
@@ -166,9 +179,20 @@ class Track360ApiTests(APITestCase):
             owner=self.owner, viewer=self.viewer,
             expires_at=timezone.now() + timedelta(hours=12),
         )
+        invitation = CallInvitation.objects.create(
+            caller=self.owner, callee=self.viewer,
+            expires_at=timezone.now() + timedelta(seconds=60),
+        )
+        self.client.force_authenticate(self.owner)
+        response = self.client.get(
+            f"/api/calls/authorize/?peer_id={self.viewer.id}&room_id={invitation.room_id}"
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_voice_call_socket_rejects_missing_room_id(self):
         self.client.force_authenticate(self.owner)
         response = self.client.get(f"/api/calls/authorize/?peer_id={self.viewer.id}")
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_voice_call_invitation_requires_friendship_and_can_be_accepted(self):
         LocationShare.objects.create(
