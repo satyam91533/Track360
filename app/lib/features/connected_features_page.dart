@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
@@ -38,11 +39,12 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
   Timer? sharePollTimer;
   bool incomingDialogShowing = false;
   final Set<int> handledIncomingCalls = <int>{};
+  StreamSubscription<String>? pushTokenSubscription;
 
   @override
   void initState() {
     super.initState();
-    _initialize();
+    pushTokenSubscription = FirebaseMessaging.instance.onTokenRefresh.listen((token) {\n      if (signedIn) _registerPushToken(token);\n    }, onError: (_) {});\n    _initialize();
   }
 
   @override
@@ -58,6 +60,7 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
     speedLimit.dispose();
     callPollTimer?.cancel();
     sharePollTimer?.cancel();
+    pushTokenSubscription?.cancel();
     super.dispose();
   }
 
@@ -69,6 +72,7 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
     final hasToken = await api.isSignedIn;
     if (hasToken && mounted) {
       setState(() => signedIn = true);
+      await _registerPushToken();
       await _refresh();
       _startCallPolling();
       _startSharePolling();
@@ -95,6 +99,7 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
         await api.signIn(username.text.trim(), password.text);
       }
       if (mounted) setState(() => signedIn = true);
+      await _registerPushToken();
       await _refresh();
       _startCallPolling();
       _startSharePolling();
@@ -132,6 +137,18 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
       });
     } catch (e) {
       if (mounted) setState(() => message = e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  Future<void> _registerPushToken([String? refreshedToken]) async {
+    if (!signedIn) return;
+    try {
+      final token = refreshedToken ?? await FirebaseMessaging.instance.getToken();
+      if (token != null && token.isNotEmpty) {
+        await api.registerPushToken(token, platform: 'android');
+      }
+    } catch (_) {
+      // Push setup is optional; core tracking remains available if Firebase is unavailable.
     }
   }
 
