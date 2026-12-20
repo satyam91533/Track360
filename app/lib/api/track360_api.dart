@@ -142,6 +142,7 @@ class Track360Api {
     await _request('POST', 'shares/', body: {'viewer_username': username});
   }
   Future<void> acceptShare(int id) async { await _request('POST', 'shares/$id/accept/'); }
+  Future<void> rejectShare(int id) async { await _request('POST', 'shares/$id/reject/'); }
   Future<void> revokeShare(int id) async { await _request('POST', 'shares/$id/revoke/'); }
   Future<Map<String, dynamic>> getSharedLocation(int id) async => _request('GET', 'shares/$id/location/');
 
