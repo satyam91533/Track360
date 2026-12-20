@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
@@ -36,7 +37,7 @@ class _VoiceCallPageState extends State<VoiceCallPage> {
   StreamSubscription? signalingSubscription;
   final List<RTCIceCandidate> pendingCandidates = [];
   bool muted = false;
-  bool speakerOn = true;
+  bool speakerOn = false;
   bool connecting = true;
   bool offerCreated = false;
   bool ending = false;
@@ -59,11 +60,14 @@ class _VoiceCallPageState extends State<VoiceCallPage> {
         throw Exception('Please sign in to Track360 again.');
       }
 
+      final microphone = await Permission.microphone.request();
+      if (!microphone.isGranted) {
+        throw Exception('Microphone permission is required to make or answer a voice call. Enable it in Android Settings and try again.');
+      }
       localStream = await navigator.mediaDevices.getUserMedia({
         'audio': true,
         'video': false,
       });
-      await Helper.setSpeakerphoneOn(true);
       peerConnection = await createPeerConnection({
         'iceServers': [
           {'urls': 'stun:stun.l.google.com:19302'},
@@ -125,6 +129,7 @@ class _VoiceCallPageState extends State<VoiceCallPage> {
       );
       if (mounted) setState(() => callStatus = 'Waiting for your friend to connect…');
     } catch (error) {
+      await _closeMedia();
       if (mounted) {
         setState(() {
           connecting = false;
@@ -222,7 +227,13 @@ class _VoiceCallPageState extends State<VoiceCallPage> {
 
   Future<void> _toggleSpeaker() async {
     speakerOn = !speakerOn;
-    await Helper.setSpeakerphoneOn(speakerOn);
+    try {
+      await Helper.setSpeakerphoneOn(speakerOn);
+    } catch (_) {
+      speakerOn = !speakerOn;
+      if (mounted) setState(() => callStatus = 'Audio route could not be changed on this device.');
+      return;
+    }
     if (mounted) setState(() {});
   }
 
