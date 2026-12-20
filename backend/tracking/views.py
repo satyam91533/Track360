@@ -313,7 +313,23 @@ def chat_contacts(request):
     from .models import UserPresence, ChatMessage
     now = timezone.now()
     if request.method == "POST":
-        UserPresence.objects.update_or_create(user=request.user, defaults={"last_seen": now})
+        typing_to = request.data.get("typing_to")
+        peer = None
+        if typing_to:
+            try:
+                peer_id = int(typing_to)
+            except (TypeError, ValueError):
+                return Response({"detail": "Invalid typing recipient."}, status=400)
+            allowed = LocationShare.objects.filter(
+                Q(owner=request.user, viewer_id=peer_id) | Q(owner_id=peer_id, viewer=request.user),
+                accepted_at__isnull=False, revoked_at__isnull=True, expires_at__gt=now,
+            ).exists()
+            if not allowed:
+                return Response({"detail": "Typing status is available only with an accepted friend."}, status=403)
+            peer = User.objects.filter(id=peer_id).first()
+        UserPresence.objects.update_or_create(user=request.user, defaults={
+            "last_seen": now, "typing_to": peer, "typing_at": now if peer else None,
+        })
         return Response({"online": True, "last_seen": now})
     UserPresence.objects.update_or_create(user=request.user, defaults={"last_seen": now})
     ChatMessage.objects.filter(recipient=request.user, delivered_at__isnull=True).update(delivered_at=now)
@@ -331,6 +347,7 @@ def chat_contacts(request):
         peers[peer.id] = {
             "id": peer.id, "username": peer.username,
             "online": bool(presence and presence.last_seen >= now - timedelta(minutes=2)),
+            "typing": bool(presence and presence.typing_to_id == request.user.id and presence.typing_at and presence.typing_at >= now - timedelta(seconds=8)),
             "last_seen": presence.last_seen if presence else None,
             "last_message": latest.body if latest else "",
             "last_message_at": latest.created_at if latest else None,
