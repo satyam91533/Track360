@@ -17,6 +17,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'features/connected_features_page.dart';
+import 'features/chat_page.dart';
 import 'features/google_maps_page.dart';
 import 'api/track360_api.dart';
 
@@ -526,7 +527,7 @@ class _TrackHomeState extends State<TrackHome> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      _dashboard(), _mapPage(), _vehiclesPage(), _historyPage(), _morePage(),
+      _dashboard(), _mapPage(), const ChatPage(), _historyPage(), _morePage(),
     ];
     return Scaffold(
       appBar: AppBar(
@@ -542,7 +543,7 @@ class _TrackHomeState extends State<TrackHome> {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
           NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Live Map'),
-          NavigationDestination(icon: Icon(Icons.directions_car_outlined), selectedIcon: Icon(Icons.directions_car), label: 'Vehicles'),
+          NavigationDestination(icon: Icon(Icons.chat_bubble_outline_rounded), selectedIcon: Icon(Icons.chat_rounded), label: 'Chat'),
           NavigationDestination(icon: Icon(Icons.route_outlined), selectedIcon: Icon(Icons.route), label: 'History'),
           NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
         ]),
@@ -550,8 +551,8 @@ class _TrackHomeState extends State<TrackHome> {
   }
 
   Widget _dashboard() => ListView(padding: const EdgeInsets.all(18), children: [
-    const Text('Your journeys, in view.', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
-    const SizedBox(height: 6), Text('Track your own location and save the roads you travel.', style: TextStyle(color: Colors.blueGrey.shade700)),
+    const Text('Your world, connected.', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
+    const SizedBox(height: 6), Text('Track your journeys, share your location and chat with friends.', style: TextStyle(color: Colors.blueGrey.shade700)),
     const SizedBox(height: 18),
     Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [const Icon(Icons.radar, color: brand, size: 28), const SizedBox(width: 10),
@@ -577,6 +578,7 @@ class _TrackHomeState extends State<TrackHome> {
     if (trips.isEmpty) const Card(child: ListTile(leading: Icon(Icons.history), title: Text('No trips saved yet'), subtitle: Text('Start tracking to record your first route.')))
     else ...trips.take(3).map(_tripTile),
     const SizedBox(height: 12),
+    Card(child: ListTile(leading: const Icon(Icons.chat_rounded, color: brand), title: const Text('Chat with friends'), subtitle: const Text('Send messages and see when friends are online.'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => tab = 2))),
     const Card(child: ListTile(leading: Icon(Icons.privacy_tip_outlined, color: brand),
       title: Text('Privacy first'), subtitle: Text('Tracking starts only when you choose. If connected to an account, GPS updates sync while tracking is active; another person can view them only after you accept sharing.'))),
   ]);
@@ -956,7 +958,7 @@ class _TrackHomeState extends State<TrackHome> {
     const Card(child: ListTile(leading: Icon(Icons.workspace_premium), title: Text('Premium & Ads'),
       subtitle: Text('Plan and monetization options are being prepared. Billing and ad delivery are not active until provider accounts are configured.'))),
     Card(child: ListTile(
-      leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+      leading: const CircleAvatar(child: Text('SD', style: TextStyle(fontWeight: FontWeight.w800, color: brand))),
       title: const Text('About the Developer'),
       subtitle: const Text('Meet the founder and learn about the vision behind Track360.'),
       trailing: const Icon(Icons.chevron_right),
@@ -980,7 +982,7 @@ class AboutDeveloperPage extends StatelessWidget {
     appBar: AppBar(title: const Text('About the Developer')),
     body: ListView(padding: const EdgeInsets.all(24), children: [
       const SizedBox(height: 12),
-      const Center(child: CircleAvatar(radius: 48, child: Icon(Icons.person, size: 52))),
+      Center(child: Container(width: 112, height: 112, decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF315BE8), Color(0xFF80A0FF)]), borderRadius: BorderRadius.circular(36)), child: const Center(child: Text('SD', style: TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w900))))),
       const SizedBox(height: 18),
       const Center(child: Text('Satyam Dwivedi', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800))),
       const Center(child: Text('Founder & Developer of Track360', style: TextStyle(color: Colors.blueGrey))),
