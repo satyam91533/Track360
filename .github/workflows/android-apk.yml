@@ -67,7 +67,18 @@ jobs:
           TRACK360_GOOGLE_MAPS_EMBED_KEY: ${{ secrets.TRACK360_GOOGLE_MAPS_EMBED_KEY }}
           TRACK360_VOICE_SIGNAL_URL: https://track360-voice.satyamd823.workers.dev
           TRACK360_ICE_SERVERS_JSON: ${{ secrets.TRACK360_ICE_SERVERS_JSON }}
-        run: flutter build apk --release -v --dart-define=TRACK360_API_BASE_URL="$TRACK360_API_BASE_URL" --dart-define=TRACK360_VOICE_SIGNAL_URL="$TRACK360_VOICE_SIGNAL_URL" --dart-define=TRACK360_GOOGLE_MAPS_EMBED_KEY="$TRACK360_GOOGLE_MAPS_EMBED_KEY" --dart-define=TRACK360_ICE_SERVERS_JSON="$TRACK360_ICE_SERVERS_JSON"
+        run: |
+          for attempt in 1 2 3; do
+            echo "Android release build attempt $attempt/3"
+            if flutter build apk --release -v --dart-define=TRACK360_API_BASE_URL="$TRACK360_API_BASE_URL" --dart-define=TRACK360_VOICE_SIGNAL_URL="$TRACK360_VOICE_SIGNAL_URL" --dart-define=TRACK360_GOOGLE_MAPS_EMBED_KEY="$TRACK360_GOOGLE_MAPS_EMBED_KEY" --dart-define=TRACK360_ICE_SERVERS_JSON="$TRACK360_ICE_SERVERS_JSON"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Build failed; retrying after a short delay (temporary dependency-repository throttling may clear)."
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
