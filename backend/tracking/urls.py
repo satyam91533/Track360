@@ -11,7 +11,9 @@ router.register("shares", LocationShareViewSet, basename="share")
 
 urlpatterns = [
     path("", include(router.urls)),
-    path("location/", latest_location),\n    path("chat/contacts/", chat_contacts),\n    path("chat/messages/", chat_messages),
+    path("location/", latest_location),
+    path("chat/contacts/", chat_contacts),
+    path("chat/messages/", chat_messages),
     path("notifications/device/", register_fcm_device),
     path("calls/authorize/", authorize_voice_call),
     path("calls/invitations/", call_invitations),
