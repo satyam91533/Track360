@@ -44,7 +44,14 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
   @override
   void initState() {
     super.initState();
-    pushTokenSubscription = FirebaseMessaging.instance.onTokenRefresh.listen((token) {\n      if (signedIn) _registerPushToken(token);\n    }, onError: (_) {});\n    _initialize();
+    try {
+      pushTokenSubscription = FirebaseMessaging.instance.onTokenRefresh.listen((token) {
+        if (signedIn) _registerPushToken(token);
+      }, onError: (_) {});
+    } catch (_) {
+      // Firebase is optional until Android Firebase configuration is present.
+    }
+    _initialize();
   }
 
   @override
@@ -329,7 +336,9 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Shared live location'),
-          content: Text('Latitude: ${location['latitude']}\nLongitude: ${location['longitude']}\nLast update: ${location['recorded_at']}'),
+          content: Text('Latitude: ${location['latitude']}
+Longitude: ${location['longitude']}
+Last update: ${location['recorded_at']}'),
           actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
         ),
       );
