@@ -268,7 +268,7 @@ class CircleRoomPage extends StatefulWidget {
 }
 class _CircleRoomPageState extends State<CircleRoomPage> {
   final api = Track360Api.instance;
-  List<dynamic> locations = []; bool busy = false; String status = ''; Timer? refreshTimer;
+  List<dynamic> locations = []; bool busy = false; bool sharing = false; String status = ''; Timer? refreshTimer; StreamSubscription<Position>? locationSub;
   Future<void> _load() async { try { final x = await api.getCircleLocations(widget.id); if (mounted) setState(() { locations = x; status = ''; }); } catch (e) { if (mounted) setState(() => status = e.toString()); } }
   Future<void> _share() async {
     setState(() => busy = true);
@@ -291,9 +291,9 @@ class _CircleRoomPageState extends State<CircleRoomPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(widget.name), actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
     body: ListView(padding: const EdgeInsets.all(16), children: [
-      FilledButton.icon(onPressed: busy ? null : _share, icon: const Icon(Icons.my_location), label: const Text('Share my current location')),
+      FilledButton.icon(onPressed: busy ? null : _share, icon: Icon(sharing ? Icons.stop_circle_outlined : Icons.my_location), label: Text(sharing ? 'Stop live sharing' : 'Start live sharing')),
       const SizedBox(height: 8),
-      const Text('Location sharing is manual in this first version. Each member chooses when to send an update.'),
+      const Text('Live sharing runs while this screen stays open. Close the screen or tap Stop to end it; background sharing is not enabled.'),
       if (status.isNotEmpty) Padding(padding: const EdgeInsets.all(8), child: Text(status)),
       const SizedBox(height: 12),
       ...locations.map((raw) { final x = Map<String, dynamic>.from(raw as Map); return Card(child: ListTile(
