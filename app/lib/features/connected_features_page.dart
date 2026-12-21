@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -18,10 +17,10 @@ class ConnectedFeaturesPage extends StatefulWidget {
 
 class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
   final api = Track360Api.instance;
-  final phone = TextEditingController(text: '+91');
-  final otp = TextEditingController();
-  final invitePhone = TextEditingController();
-  String? verificationId;
+  final email = TextEditingController();
+  final password = TextEditingController();
+  final inviteEmail = TextEditingController();
+  bool createAccount = false;
   bool busy = false;
   bool signedIn = false;
   int? currentUserId;
@@ -43,9 +42,9 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
 
   @override
   void dispose() {
-    phone.dispose();
-    otp.dispose();
-    invitePhone.dispose();
+    email.dispose();
+    password.dispose();
+    inviteEmail.dispose();
     sharePollTimer?.cancel();
     pushTokenSubscription?.cancel();
     super.dispose();
@@ -65,77 +64,22 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
     }
   }
 
-  Future<void> _startPhoneVerification() async {
-    final number = phone.text.trim().replaceAll(RegExp(r'\s+'), '');
-    if (!RegExp(r'^\+[1-9][0-9]{7,14}$').hasMatch(number)) {
-      setState(() => message = 'Enter a valid number with country code, for example +919876543210.');
-      return;
+  Future<void> _authenticate() async {
+    final address = email.text.trim().toLowerCase();
+    final secret = password.text;
+    if (!RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$').hasMatch(address)) {
+      setState(() => message = 'Enter a valid email address.'); return;
     }
-    setState(() { busy = true; message = ''; verificationId = null; });
-    try {
-      await FirebaseAuth.instance.verifyPhoneNumber(
-        phoneNumber: number,
-        timeout: const Duration(seconds: 60),
-        verificationCompleted: (credential) async => _finishPhoneCredential(credential),
-        verificationFailed: (error) {
-          if (mounted) setState(() {
-            busy = false;
-            message = error.message ?? 'Phone verification failed. Check Firebase Phone Authentication settings.';
-          });
-        },
-        codeSent: (id, resendToken) {
-          if (mounted) setState(() {
-            verificationId = id;
-            busy = false;
-            message = 'OTP sent. Enter the verification code.';
-          });
-        },
-        codeAutoRetrievalTimeout: (id) {
-          if (mounted) setState(() => verificationId = id);
-        },
-      );
-    } catch (error) {
-      if (mounted) setState(() {
-        busy = false;
-        message = error.toString().replaceFirst('Exception: ', '');
-      });
-    }
-  }
-
-  Future<void> _verifyPhoneOtp() async {
-    final id = verificationId;
-    final code = otp.text.trim();
-    if (id == null || code.length < 6) {
-      setState(() => message = 'Enter the 6-digit OTP sent to your phone.');
-      return;
-    }
+    if (secret.length < 8) { setState(() => message = 'Password must be at least 8 characters.'); return; }
     setState(() { busy = true; message = ''; });
     try {
-      await _finishPhoneCredential(PhoneAuthProvider.credential(verificationId: id, smsCode: code));
-    } catch (error) {
-      if (mounted) setState(() {
-        busy = false;
-        message = error.toString().replaceFirst('Exception: ', '');
-      });
-    }
-  }
-
-  Future<void> _finishPhoneCredential(PhoneAuthCredential credential) async {
-    try {
-      final result = await FirebaseAuth.instance.signInWithCredential(credential);
-      final token = await result.user?.getIdToken();
-      if (token == null) throw Exception('Firebase did not return a verified phone token.');
-      await api.signInWithFirebasePhoneToken(token);
+      if (createAccount) { await api.register(address, address, secret); }
+      else { await api.signIn(address, secret); }
       if (!mounted) return;
-      setState(() { signedIn = true; busy = false; message = 'Phone number verified. Track360 account connected.'; });
-      await _registerPushToken();
-      await _refresh();
-      _startSharePolling();
+      setState(() { signedIn = true; busy = false; message = 'Email account connected successfully.'; });
+      await _registerPushToken(); await _refresh(); _startSharePolling();
     } catch (error) {
-      if (mounted) setState(() {
-        busy = false;
-        message = error.toString().replaceFirst('Exception: ', '');
-      });
+      if (mounted) setState(() { busy = false; message = error.toString().replaceFirst('Exception: ', ''); });
     }
   }
 
@@ -196,26 +140,19 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
       final profile = await api.getMyProfile();
       if (!mounted) return;
       final name = TextEditingController(text: profile['display_name']?.toString() ?? '');
-      var showPhone = profile['phone_visible_to_friends'] == true;
+
       await showDialog<void>(context: context, builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('Profile & phone privacy'),
+          title: const Text('Edit profile'),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(controller: name, maxLength: 40, decoration: const InputDecoration(labelText: 'Display name')),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: showPhone,
-              onChanged: (value) => setDialogState(() => showPhone = value),
-              title: const Text('Show my phone number to friends'),
-              subtitle: const Text('Off by default. Only accepted friends can see it when enabled.'),
-            ),
           ]),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
             FilledButton(onPressed: () async {
               Navigator.pop(dialogContext);
               await _run(() => api.updateMyProfile(
-                displayName: name.text.trim(), phoneVisibleToFriends: showPhone,
+                displayName: name.text.trim(),
               ), 'Profile privacy updated.');
             }, child: const Text('Save')),
           ],
@@ -228,10 +165,10 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
   }
 
   Future<void> _inviteFriend() async {
-    final number = invitePhone.text.trim().replaceAll(RegExp(r'\s+'), '');
-    if (number.isEmpty) return;
-    await _run(() => api.createShare(number), 'Friend invitation sent. They must accept it.');
-    invitePhone.clear();
+    final address = inviteEmail.text.trim().toLowerCase();
+    if (address.isEmpty) return;
+    await _run(() => api.createShare(address), 'Friend invitation sent. They must accept it.');
+    inviteEmail.clear();
     await _refresh();
   }
 
@@ -245,7 +182,6 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
       if (token != null) await api.unregisterPushToken(token);
     } catch (_) {}
     await api.signOut();
-    try { await FirebaseAuth.instance.signOut(); } catch (_) {}
     if (mounted) setState(() { signedIn = false; shares = []; message = 'Signed out.'; });
   }
 
@@ -273,33 +209,32 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
   }
 
   Widget _authBody() => ListView(padding: const EdgeInsets.all(20), children: [
-    const Icon(Icons.phone_iphone_rounded, size: 52, color: Colors.blue),
+    const Icon(Icons.email_outlined, size: 52, color: Colors.blue),
     const SizedBox(height: 12),
-    const Text('Your number is your identity', style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
+    Text(createAccount ? 'Create your Track360 account' : 'Welcome to Track360',
+      style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
     const SizedBox(height: 8),
-    const Text('Sign in securely with a one-time SMS code. Your verified phone number becomes your unique Track360 username.'),
+    const Text('Use your email address and password to securely access your Track360 account.'),
     const SizedBox(height: 18),
-    TextField(
-      controller: phone, keyboardType: TextInputType.phone, enabled: verificationId == null,
-      decoration: const InputDecoration(labelText: 'Phone number with country code',
-        hintText: '+919876543210', prefixIcon: Icon(Icons.phone), border: OutlineInputBorder()),
-    ),
+    TextField(controller: email, keyboardType: TextInputType.emailAddress,
+      autofillHints: const [AutofillHints.email],
+      decoration: const InputDecoration(labelText: 'Email address', hintText: 'name@example.com',
+        prefixIcon: Icon(Icons.email_outlined), border: OutlineInputBorder())),
     const SizedBox(height: 12),
-    if (verificationId != null) ...[
-      TextField(controller: otp, keyboardType: TextInputType.number, maxLength: 6,
-        decoration: const InputDecoration(labelText: '6-digit OTP', prefixIcon: Icon(Icons.lock_outline), border: OutlineInputBorder())),
-      FilledButton.icon(onPressed: busy ? null : _verifyPhoneOtp,
-        icon: const Icon(Icons.verified_user), label: const Text('Verify and continue')),
-      TextButton(onPressed: busy ? null : () => setState(() { verificationId = null; otp.clear(); message = ''; }),
-        child: const Text('Change phone number')),
-    ] else
-      FilledButton.icon(onPressed: busy ? null : _startPhoneVerification,
-        icon: const Icon(Icons.sms_outlined), label: const Text('Send OTP')),
-    const SizedBox(height: 10),
-    const Text('Your number is private by default. You can choose to show it to accepted friends in profile settings.',
+    TextField(controller: password, obscureText: true,
+      autofillHints: [createAccount ? AutofillHints.newPassword : AutofillHints.password],
+      decoration: const InputDecoration(labelText: 'Password', prefixIcon: Icon(Icons.lock_outline), border: OutlineInputBorder())),
+    const SizedBox(height: 8),
+    if (createAccount) const Text('Use at least 8 characters. Your email address will be your Track360 username.',
       style: TextStyle(color: Colors.blueGrey, fontSize: 12)),
+    const SizedBox(height: 14),
+    FilledButton.icon(onPressed: busy ? null : _authenticate,
+      icon: Icon(createAccount ? Icons.person_add_alt_1 : Icons.login),
+      label: Text(createAccount ? 'Create account' : 'Sign in')),
+    TextButton(onPressed: busy ? null : () => setState(() { createAccount = !createAccount; message = ''; }),
+      child: Text(createAccount ? 'Already have an account? Sign in' : 'New to Track360? Create account')),
     if (message.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12),
-      child: Text(message, style: TextStyle(color: message.contains('sent') ? Colors.green : Colors.red))),
+      child: Text(message, style: const TextStyle(color: Colors.red))),
   ]);
 
   Widget _connectedBody() => RefreshIndicator(
@@ -308,7 +243,7 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
       Card(child: ListTile(
         leading: const Icon(Icons.cloud_done, color: Colors.green),
         title: const Text('Account connected'),
-        subtitle: const Text('Your verified phone number is your unique login. Phone visibility is controlled by you.'),
+        subtitle: const Text('You are signed in with your email account.'),
         trailing: IconButton(onPressed: _sendCurrentLocation, icon: const Icon(Icons.my_location), tooltip: 'Share current location'),
       )),
       OutlinedButton.icon(
@@ -318,7 +253,7 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
         icon: const Icon(Icons.people_alt_outlined), label: const Text('Show friends on live map'),
       ),
       OutlinedButton.icon(onPressed: _editProfilePrivacy,
-        icon: const Icon(Icons.privacy_tip_outlined), label: const Text('Profile & phone privacy')),
+        icon: const Icon(Icons.person_outline), label: const Text('Edit profile')),
       if (message.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 8),
         child: Text(message, style: const TextStyle(color: Colors.blueGrey))),
       _section('Voice & video calls', Icons.call, [
@@ -342,8 +277,8 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
           }),
       ]),
       _section('Friends & sharing', Icons.people, [
-        TextField(controller: invitePhone, keyboardType: TextInputType.phone,
-          decoration: const InputDecoration(labelText: 'Invite by phone number', hintText: '+919876543210')),
+        TextField(controller: inviteEmail, keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(labelText: 'Invite by Track360 email', hintText: 'friend@example.com')),
         const SizedBox(height: 8),
         FilledButton(onPressed: busy ? null : _inviteFriend, child: const Text('Send friend invitation')),
         if (shares.isEmpty) const Text('No invitations yet.')
