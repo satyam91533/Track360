@@ -17,8 +17,8 @@ class TripSerializer(serializers.ModelSerializer):
 class LocationShareSerializer(serializers.ModelSerializer):
     expires_at = serializers.DateTimeField(required=False)
     viewer_username = serializers.CharField(write_only=True, required=False)
-    owner_username = serializers.CharField(source="owner.username", read_only=True)
-    invited_username = serializers.CharField(source="viewer.username", read_only=True)
+    owner_username = serializers.SerializerMethodField()
+    invited_username = serializers.SerializerMethodField()
 
     class Meta:
         model = LocationShare
@@ -27,7 +27,7 @@ class LocationShareSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "owner", "viewer", "owner_username", "invited_username",
                             "accepted_at", "revoked_at", "created_at"]
 
-    def validate(self, attrs):
+    def get_owner_username(self, obj):\n        from .privacy import public_user_label\n        return public_user_label(obj.owner)\n\n    def get_invited_username(self, obj):\n        from .privacy import public_user_label\n        return public_user_label(obj.viewer)\n\n    def validate(self, attrs):
         username = self.initial_data.get("viewer_username")
         if username:
             try:
