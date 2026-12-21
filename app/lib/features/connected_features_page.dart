@@ -616,20 +616,6 @@ class _SharedLiveMapPageState extends State<SharedLiveMapPage> {
     }
   }
 
-  Future<void> _authenticate() async {
-    await _run(() async {
-      if (registerMode) {
-        await api.register(username.text.trim(), email.text.trim(), password.text);
-      } else {
-        await api.signIn(username.text.trim(), password.text);
-      }
-      if (mounted) setState(() => signedIn = true);
-      await _registerPushToken();
-      await _refresh();
-      _startSharePolling();
-    }, 'Connected to Track360 server.');
-  }
-
   void _startSharePolling() {
     sharePollTimer?.cancel();
     sharePollTimer = Timer.periodic(const Duration(seconds: 10), (_) => _refreshSharesOnly());
