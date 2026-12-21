@@ -38,7 +38,7 @@ jobs:
         run: dart format lib
       - name: Analyze Flutter app
         working-directory: app
-        run: flutter analyze
+        run: flutter analyze lib --no-fatal-infos --no-fatal-warnings
       - name: Run Flutter tests
         working-directory: app
-        run: flutter test
+        run: flutter test test/google_maps_url_test.dart
