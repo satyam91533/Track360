@@ -16,6 +16,8 @@ class Migration(migrations.Migration):
             fields=[
                 ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
                 ("phone_number", models.CharField(max_length=16, unique=True)),
+                ("display_name", models.CharField(blank=True, max_length=40)),
+                ("phone_visible_to_friends", models.BooleanField(default=False)),
                 ("verified_at", models.DateTimeField(default=django.utils.timezone.now)),
                 ("user", models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name="phone_identity", to=settings.AUTH_USER_MODEL)),
             ],
