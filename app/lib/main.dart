@@ -19,6 +19,7 @@ import 'package:printing/printing.dart';
 import 'features/connected_features_page.dart';
 import 'features/chat_page.dart';
 import 'features/social_suite_page.dart';
+import 'features/reels_page.dart';
 import 'features/call_coordinator.dart';
 import 'features/google_maps_page.dart';
 import 'api/track360_api.dart';
@@ -922,6 +923,13 @@ class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
 
   Widget _morePage() => ListView(padding: const EdgeInsets.all(18), children: [
     const Text('More', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+    Card(child: ListTile(
+      leading: const CircleAvatar(backgroundColor: Color(0xFFFFE8E8), child: Icon(Icons.play_circle_fill_rounded, color: Colors.deepOrange)),
+      title: const Text('India Funny Reels', style: TextStyle(fontWeight: FontWeight.w800)),
+      subtitle: const Text('Hindi • Bhojpuri • Punjabi • South Indian comedy'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReelsPage())),
+    )),
     Card(child: ListTile(
       leading: const CircleAvatar(backgroundColor: Color(0xFFE8EDFF), child: Icon(Icons.hub_rounded, color: brand)),
       title: const Text('Social Studio', style: TextStyle(fontWeight: FontWeight.w800)),
