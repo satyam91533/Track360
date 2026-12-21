@@ -24,7 +24,10 @@ def live_spaces(request):
     name = str(request.data.get("name", "")).strip()[:80]
     if not name:
         return Response({"detail": "A space name is required."}, status=400)
-    try:\n        hours = max(1, min(int(request.data.get("duration_hours", 4)), 24))\n    except (TypeError, ValueError):\n        return Response({"detail": "Duration must be a number of hours."}, status=400)
+    try:
+        hours = max(1, min(int(request.data.get("duration_hours", 4)), 24))
+    except (TypeError, ValueError):
+        return Response({"detail": "Duration must be a number of hours."}, status=400)
     space = LiveSpace.objects.create(owner=request.user, name=name, expires_at=timezone.now()+timedelta(hours=hours))
     space.members.add(request.user)
     return Response({"id": space.id, "name": space.name, "invite_code": str(space.invite_code),
@@ -71,7 +74,10 @@ def live_circles(request):
     name = str(request.data.get("name", "")).strip()[:80]
     if not name:
         return Response({"detail": "A circle name is required."}, status=400)
-    try:\n        hours = max(1, min(int(request.data.get("duration_hours", 2)), 24))\n    except (TypeError, ValueError):\n        return Response({"detail": "Duration must be a number of hours."}, status=400)
+    try:
+        hours = max(1, min(int(request.data.get("duration_hours", 2)), 24))
+    except (TypeError, ValueError):
+        return Response({"detail": "Duration must be a number of hours."}, status=400)
     circle = LiveCircle.objects.create(owner=request.user, name=name, expires_at=timezone.now()+timedelta(hours=hours))
     circle.members.add(request.user)
     return Response({"id": circle.id, "name": circle.name, "invite_code": str(circle.invite_code),
