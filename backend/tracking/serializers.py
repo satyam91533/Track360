@@ -27,7 +27,7 @@ class LocationShareSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "owner", "viewer", "owner_username", "invited_username",
                             "accepted_at", "revoked_at", "created_at"]
 
-    def get_owner_username(self, obj):\n        from .privacy import public_user_label\n        return public_user_label(obj.owner)\n\n    def get_invited_username(self, obj):\n        from .privacy import public_user_label\n        return public_user_label(obj.viewer)\n\n    def validate(self, attrs):
+    def get_owner_username(self, obj):\n        from .privacy import public_user_label\n        return public_user_label(obj.owner, viewer=self.context.get('request').user if self.context.get('request') else None)\n\n    def get_invited_username(self, obj):\n        from .privacy import public_user_label\n        return public_user_label(obj.viewer, viewer=self.context.get('request').user if self.context.get('request') else None)\n\n    def validate(self, attrs):
         username = self.initial_data.get("viewer_username")
         if username:
             try:
