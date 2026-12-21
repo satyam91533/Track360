@@ -140,6 +140,43 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
     }
   }
 
+
+  Future<void> _editProfilePrivacy() async {
+    try {
+      final profile = await api.getMyProfile();
+      if (!mounted) return;
+      final name = TextEditingController(text: profile['display_name']?.toString() ?? '');
+      var showPhone = profile['phone_visible_to_friends'] == true;
+      await showDialog<void>(context: context, builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Profile & phone privacy'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: name, maxLength: 40, decoration: const InputDecoration(labelText: 'Display name')),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: showPhone,
+              onChanged: (value) => setDialogState(() => showPhone = value),
+              title: const Text('Show my phone number to friends'),
+              subtitle: const Text('Off by default. Only accepted friends can see it when enabled.'),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+            FilledButton(onPressed: () async {
+              Navigator.pop(dialogContext);
+              await _run(() async {
+                await api.updateMyProfile(displayName: name.text.trim(), phoneVisibleToFriends: showPhone);
+              }, 'Profile privacy updated.');
+            }, child: const Text('Save')),
+          ],
+        ),
+      ));
+      name.dispose();
+    } catch (e) {
+      if (mounted) setState(() => message = e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
   Future<void> _sendCurrentLocation() async {
     await _run(() async {
       final permission = await Geolocator.checkPermission();
@@ -293,6 +330,11 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
         )),
         icon: const Icon(Icons.people_alt_outlined),
         label: const Text('Show all friends on live map'),
+      ),
+      OutlinedButton.icon(
+        onPressed: _editProfilePrivacy,
+        icon: const Icon(Icons.privacy_tip_outlined),
+        label: const Text('Profile & phone privacy'),
       ),
       if (message.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 8),
         child: Text(message, style: const TextStyle(color: Colors.blueGrey))),
