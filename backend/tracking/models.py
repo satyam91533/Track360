@@ -263,3 +263,10 @@ class TimeCapsule(models.Model):
     class Meta:
         ordering = ["unlock_at"]
 
+class PhoneIdentity(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="phone_identity")
+    phone_number = models.CharField(max_length=16, unique=True)
+    verified_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return self.phone_number
