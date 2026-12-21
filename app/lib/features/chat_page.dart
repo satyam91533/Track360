@@ -134,9 +134,17 @@ class _ChatPageState extends State<ChatPage> {
               title: Text(person['username'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: typing ? _chatBlue : Colors.blueGrey.shade600, fontStyle: typing ? FontStyle.italic : FontStyle.normal)),
-              trailing: unread > 0
-                ? CircleAvatar(radius: 12, backgroundColor: _chatBlue, child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 11)))
-                : const Icon(Icons.chevron_right_rounded),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (unread > 0)
+                  CircleAvatar(radius: 12, backgroundColor: _chatBlue, child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 11))),
+                IconButton(
+                  tooltip: 'Video call',
+                  icon: const Icon(Icons.videocam_rounded, color: _chatBlue),
+                  onPressed: () => CallCoordinator.instance.startCall(
+                    (person['id'] as num).toInt(), person['username'].toString(), video: true),
+                ),
+                const Icon(Icons.chevron_right_rounded),
+              ]),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => ChatConversationPage(peerId: (person['id'] as num).toInt(), username: person['username'].toString()),
               )).then((_) => _refresh()),
