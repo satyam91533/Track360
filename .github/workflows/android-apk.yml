@@ -23,6 +23,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Restore persistent Android signing identity
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: track360-android-signing-v1
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
