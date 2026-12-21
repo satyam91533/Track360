@@ -455,7 +455,7 @@ class _SharedLiveMapPageState extends State<SharedLiveMapPage> {
           Row(children: [const Icon(Icons.sync, color: Colors.green), const SizedBox(width: 8),
             Expanded(child: Text(status, style: const TextStyle(fontWeight: FontWeight.w600))),
             IconButton(onPressed: _loadLocation, icon: const Icon(Icons.refresh))]),
-          if (updatedAt != null) Text('Last GPS update: \${updatedAt!.toString()}'),
+          if (updatedAt != null) Text('Last GPS update: ${updatedAt!.toString()}'),
           if (loading) const LinearProgressIndicator(),
           const Text('Location access ends when the invitation is revoked or expires.'),
         ])),
