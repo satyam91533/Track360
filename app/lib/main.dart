@@ -118,6 +118,7 @@ class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
   final MapController mapController = MapController();
   bool updateChecking = false;
   bool updateAvailable = false;
+  bool updateCheckCompleted = false;
   bool updateDialogShown = false;
   bool updateInstallHandedOff = false;
   bool updateDownloading = false;
@@ -268,6 +269,7 @@ class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
       final newer = _isVersionNewer(latest, current);
       if (!mounted) return;
       setState(() {
+        updateCheckCompleted = true;
         latestVersion = latest;
         updateDownloadUrl = download;
         updateAvailable = newer && download.startsWith('https://');
@@ -921,14 +923,16 @@ class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
     const Text('More', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
     Card(child: ListTile(
       leading: Icon(updateAvailable ? Icons.system_update : Icons.system_update_alt, color: brand),
-      title: Text(updateAvailable ? 'Update available • $latestVersion' : 'App updates'),
+      title: Text(updateAvailable ? 'Update available • $latestVersion' : updateCheckCompleted ? 'Track360 is up-to-date' : 'App updates'),
       subtitle: Text(updateDownloading
         ? 'Downloading update: ${(updateProgress * 100).round()}%'
         : downloadedApkPath.isNotEmpty
           ? 'Update downloaded. Tap to install.'
           : updateAvailable
             ? 'Update found. Download will start automatically.'
-            : 'Updates are checked automatically when the app starts.'),
+            : updateCheckCompleted
+              ? 'Track360 is up-to-date. You are using the latest version.'
+              : 'Checking for updates automatically when the app starts.'),
       trailing: updateDownloading
         ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
         : const Icon(Icons.chevron_right),
