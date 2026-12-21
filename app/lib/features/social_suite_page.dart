@@ -121,7 +121,7 @@ class _SocialSuitePageState extends State<SocialSuitePage> {
           const SizedBox(height: 8), Text(error, textAlign: TextAlign.center),
           const SizedBox(height: 16),
           FilledButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ConnectedFeaturesPage())).then((_) => _load()),
-            icon: const Icon(Icons.phone_android), label: const Text('Connect with phone OTP')),
+            icon: const Icon(Icons.phone_android), label: const Text('Sign in with email')),
         ]),
       ));
     }
