@@ -67,7 +67,7 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
   Future<void> _authenticate() async {
     final address = email.text.trim().toLowerCase();
     final secret = password.text;
-    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+.hasMatch(address)) {
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(address)) {
       setState(() => message = 'Enter a valid email address.'); return;
     }
     if (secret.length < 8) { setState(() => message = 'Password must be at least 8 characters.'); return; }
