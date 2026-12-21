@@ -1,6 +1,5 @@
 from datetime import datetime, timedelta
 from django.contrib.auth import get_user_model
-from django.db import transaction
 from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -14,10 +13,6 @@ def _member(queryset, user):
     return queryset.filter(members=user)
 
 
-def _user_label(user):
-    return {"id": user.id, "username": user.username}
-
-
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def live_spaces(request):
@@ -29,7 +24,7 @@ def live_spaces(request):
     name = str(request.data.get("name", "")).strip()[:80]
     if not name:
         return Response({"detail": "A space name is required."}, status=400)
-    hours = max(1, min(int(request.data.get("duration_hours", 4)), 24))
+    try:\n        hours = max(1, min(int(request.data.get("duration_hours", 4)), 24))\n    except (TypeError, ValueError):\n        return Response({"detail": "Duration must be a number of hours."}, status=400)
     space = LiveSpace.objects.create(owner=request.user, name=name, expires_at=timezone.now()+timedelta(hours=hours))
     space.members.add(request.user)
     return Response({"id": space.id, "name": space.name, "invite_code": str(space.invite_code),
@@ -76,7 +71,7 @@ def live_circles(request):
     name = str(request.data.get("name", "")).strip()[:80]
     if not name:
         return Response({"detail": "A circle name is required."}, status=400)
-    hours = max(1, min(int(request.data.get("duration_hours", 2)), 24))
+    try:\n        hours = max(1, min(int(request.data.get("duration_hours", 2)), 24))\n    except (TypeError, ValueError):\n        return Response({"detail": "Duration must be a number of hours."}, status=400)
     circle = LiveCircle.objects.create(owner=request.user, name=name, expires_at=timezone.now()+timedelta(hours=hours))
     circle.members.add(request.user)
     return Response({"id": circle.id, "name": circle.name, "invite_code": str(circle.invite_code),
@@ -222,9 +217,7 @@ def time_capsules(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def open_time_capsule(request, capsule_id):
-    capsule = TimeCapsule.objects.filter(id=capsule_id).filter(
-        # Only the owner or a named recipient may open the capsule.
-    ).first()
+    capsule = TimeCapsule.objects.filter(id=capsule_id).first()
     if not capsule or (capsule.owner_id != request.user.id and not capsule.recipients.filter(id=request.user.id).exists()):
         return Response({"detail": "This capsule is not shared with your account."}, status=404)
     if capsule.unlock_at > timezone.now():
