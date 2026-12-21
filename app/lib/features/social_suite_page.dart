@@ -88,7 +88,8 @@ class _SocialSuitePageState extends State<SocialSuitePage> {
     if (title == null || title.isEmpty) return;
     final message = await _ask('Write your message', 'A note for the future');
     if (message == null || message.isEmpty) return;
-    final attachment = await _ask('Media link (optional)', 'Paste an HTTPS photo or video link') ?? '';\n    final recipients = await _ask('Recipients (optional)', 'Phone usernames separated by commas') ?? '';
+    final attachment = await _ask('Media link (optional)', 'Paste an HTTPS photo or video link') ?? '';
+    final recipients = await _ask('Recipients (optional)', 'Phone usernames separated by commas') ?? '';
     final date = await showDatePicker(
       context: context, firstDate: DateTime.now().add(const Duration(days: 1)),
       lastDate: DateTime.now().add(const Duration(days: 3650)),
