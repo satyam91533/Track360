@@ -1,6 +1,12 @@
 name: Track360 Flutter Pull Request Checks
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "scripts/configure_platforms.py"
+      - ".github/workflows/flutter-pr-check.yml"
   pull_request:
     paths:
       - "app/**"
