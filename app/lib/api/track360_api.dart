@@ -109,7 +109,7 @@ class Track360Api {
   }
 
 
-  Future<void> signInWithFirebasePhoneToken(String idToken) async {
+  Future<Map<String, dynamic>> getMyProfile() => _request('GET', 'profile/');\n  Future<Map<String, dynamic>> updateMyProfile({String? displayName, bool? phoneVisibleToFriends}) =>\n      _request('PATCH', 'profile/', body: {\n        if (displayName != null) 'display_name': displayName,\n        if (phoneVisibleToFriends != null) 'phone_visible_to_friends': phoneVisibleToFriends,\n      });\n\n  Future<void> signInWithFirebasePhoneToken(String idToken) async {
     final result = await _request('POST', 'auth/phone/', body: {'id_token': idToken}, auth: false);
     final access = result['access'] as String?;
     final refresh = result['refresh'] as String?;
