@@ -329,7 +329,7 @@ def chat_contacts(request):
             Q(sender=request.user, recipient=peer) | Q(sender=peer, recipient=request.user)
         ).order_by("-created_at").first()
         peers[peer.id] = {
-            "id": peer.id, "username": __import__("tracking.privacy", fromlist=["public_user_label"]).public_user_label(peer, viewer=request.user),
+            "id": peer.id, "username": public_user_label(peer, viewer=request.user),
             "online": bool(presence and presence.last_seen >= now - timedelta(minutes=2)),
             "typing": bool(presence and presence.typing_to_id == request.user.id and presence.typing_at and presence.typing_at >= now - timedelta(seconds=8)),
             "last_seen": presence.last_seen if presence else None,
