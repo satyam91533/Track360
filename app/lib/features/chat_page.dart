@@ -138,6 +138,12 @@ class _ChatPageState extends State<ChatPage> {
                 if (unread > 0)
                   CircleAvatar(radius: 12, backgroundColor: _chatBlue, child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 11))),
                 IconButton(
+                  tooltip: 'Voice call',
+                  icon: const Icon(Icons.call_rounded, color: Colors.green),
+                  onPressed: () => CallCoordinator.instance.startCall(
+                    (person['id'] as num).toInt(), person['username'].toString()),
+                ),
+                IconButton(
                   tooltip: 'Video call',
                   icon: const Icon(Icons.videocam_rounded, color: _chatBlue),
                   onPressed: () => CallCoordinator.instance.startCall(
