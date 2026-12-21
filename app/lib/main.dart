@@ -621,38 +621,119 @@ class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
     );
   }
 
-  Widget _dashboard() => ListView(padding: const EdgeInsets.all(18), children: [
-    const Text('Your world, connected.', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
-    const SizedBox(height: 6), Text('Track your journeys, share your location and chat with friends.', style: TextStyle(color: Colors.blueGrey.shade700)),
-    const SizedBox(height: 18),
-    Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [const Icon(Icons.radar, color: brand, size: 28), const SizedBox(width: 10),
-        Expanded(child: Text(tracking ? 'GPS tracking is active' : 'Ready when you are', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-        Icon(Icons.circle, size: 10, color: tracking ? Colors.green : Colors.grey)],
+  Widget _dashboard() => ListView(
+    padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+    children: [
+      const Text('Good to see you!', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF17233D))),
+      const SizedBox(height: 4),
+      Text('Everything you need, in one place.', style: TextStyle(color: Colors.blueGrey.shade600, fontSize: 14)),
+      const SizedBox(height: 18),
+      Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF155EEF), Color(0xFF6039D8)],
+            begin: Alignment.topLeft, end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [BoxShadow(color: brand.withValues(alpha: .18), blurRadius: 18, offset: const Offset(0, 8))],
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.radar_rounded, color: Colors.white, size: 26),
+            const SizedBox(width: 10),
+            Expanded(child: Text(tracking ? 'Your journey is being recorded' : 'Ready for your next journey',
+              style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800))),
+            Container(width: 9, height: 9, decoration: BoxDecoration(
+              color: tracking ? const Color(0xFF62F5B0) : Colors.white70, shape: BoxShape.circle)),
+          ]),
+          const SizedBox(height: 8),
+          Text(tracking ? 'GPS is active • ${activeTrip?.points.length ?? 0} location points' : 'Start tracking whenever you are ready.',
+            style: const TextStyle(color: Colors.white70, fontSize: 13)),
+          const SizedBox(height: 18),
+          SizedBox(width: double.infinity, child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.white, foregroundColor: const Color(0xFF244CCB),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            onPressed: tracking ? _stop : _start,
+            icon: Icon(tracking ? Icons.stop_rounded : Icons.play_arrow_rounded),
+            label: Text(tracking ? 'Stop and save journey' : 'Start live tracking',
+              style: const TextStyle(fontWeight: FontWeight.w800)),
+          )),
+        ]),
       ),
-      const SizedBox(height: 8), Text(status, style: TextStyle(color: Colors.blueGrey.shade700)),
-      const SizedBox(height: 16), SizedBox(width: double.infinity, child: FilledButton.icon(
-        onPressed: tracking ? _stop : _start,
-        icon: Icon(tracking ? Icons.stop : Icons.play_arrow),
-        label: Text(tracking ? 'Stop and save trip' : 'Start live tracking'),
-      )),
-      const SizedBox(height: 8), OutlinedButton.icon(onPressed: () => setState(() => tab = 1),
-        icon: const Icon(Icons.map_outlined), label: const Text('Open live map')),
-    ]))),
-    const SizedBox(height: 12),
-    Row(children: [
-      Expanded(child: _statCard('Saved trips', '${trips.length}', Icons.route)),
-      const SizedBox(width: 10), Expanded(child: _statCard('GPS status', tracking ? 'Active' : 'Off', Icons.gps_fixed)),
-    ]),
-    const SizedBox(height: 18), const Text('Recent journeys', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-    const SizedBox(height: 8),
-    if (trips.isEmpty) const Card(child: ListTile(leading: Icon(Icons.history), title: Text('No trips saved yet'), subtitle: Text('Start tracking to record your first route.')))
-    else ...trips.take(3).map(_tripTile),
-    const SizedBox(height: 12),
-    Card(child: ListTile(leading: const Icon(Icons.chat_rounded, color: brand), title: const Text('Chat with friends'), subtitle: const Text('Send messages and see when friends are online.'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => tab = 2))),
-    const Card(child: ListTile(leading: Icon(Icons.privacy_tip_outlined, color: brand),
-      title: Text('Privacy first'), subtitle: Text('Tracking starts only when you choose. If connected to an account, GPS updates sync while tracking is active; another person can view them only after you accept sharing.'))),
-  ]);
+      const SizedBox(height: 18),
+      Row(children: [
+        Expanded(child: _statCard('Saved journeys', '${trips.length}', Icons.route_rounded)),
+        const SizedBox(width: 12),
+        Expanded(child: _statCard('GPS status', tracking ? 'Active' : 'Off', Icons.gps_fixed_rounded)),
+      ]),
+      const SizedBox(height: 20),
+      const Text('Quick access', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF17233D))),
+      const SizedBox(height: 10),
+      GridView.count(
+        crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+        crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.85,
+        children: [
+          _quickAction('Live map', 'View your location', Icons.map_rounded, () => setState(() => tab = 1)),
+          _quickAction('Friends & chat', 'Message your people', Icons.chat_rounded, () => setState(() => tab = 2)),
+          _quickAction('Trip history', 'Your saved routes', Icons.history_rounded, () => setState(() => tab = 3)),
+          _quickAction('Social Studio', 'Plan together', Icons.hub_rounded, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SocialSuitePage()))),
+        ],
+      ),
+      const SizedBox(height: 20),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        const Text('Recent journeys', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF17233D))),
+        TextButton(onPressed: () => setState(() => tab = 3), child: const Text('See all')),
+      ]),
+      if (trips.isEmpty)
+        Card(child: Padding(padding: const EdgeInsets.all(16), child: Row(children: [
+          Container(width: 44, height: 44, decoration: BoxDecoration(color: const Color(0xFFEAF0FF), borderRadius: BorderRadius.circular(14)),
+            child: const Icon(Icons.route_outlined, color: brand)),
+          const SizedBox(width: 12),
+          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('No journeys yet', style: TextStyle(fontWeight: FontWeight.w800)),
+            SizedBox(height: 3), Text('Your recorded routes will appear here.', style: TextStyle(color: Colors.blueGrey, fontSize: 12)),
+          ])),
+        ])))
+      else ...trips.take(2).map(_tripTile),
+      const SizedBox(height: 8),
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: const Color(0xFFEFF4FF), borderRadius: BorderRadius.circular(18)),
+        child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.shield_outlined, color: brand, size: 21), SizedBox(width: 10),
+          Expanded(child: Text('Your privacy matters. Location tracking starts only when you choose.',
+            style: TextStyle(color: Color(0xFF34466B), fontSize: 12, height: 1.4))),
+        ]),
+      ),
+    ],
+  );
+
+  Widget _quickAction(String title, String subtitle, IconData icon, VoidCallback onTap) =>
+    Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap, borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFE8EDF5))),
+          child: Row(children: [
+            Container(width: 40, height: 40, decoration: BoxDecoration(color: const Color(0xFFEAF0FF), borderRadius: BorderRadius.circular(13)),
+              child: Icon(icon, color: brand, size: 21)),
+            const SizedBox(width: 10),
+            Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+              const SizedBox(height: 3),
+              Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.blueGrey.shade600, fontSize: 10)),
+            ])),
+          ]),
+        ),
+      ),
+    );
 
   Widget _statCard(String label, String value, IconData icon) => Card(child: Padding(padding: const EdgeInsets.all(15),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -920,66 +1001,86 @@ class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
     ).whenComplete(() => playbackTimer?.cancel());
   }
 
-  Widget _morePage() => ListView(padding: const EdgeInsets.all(18), children: [
-    const Text('More', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-    Card(child: ListTile(
-      leading: const CircleAvatar(backgroundColor: Color(0xFFE8EDFF), child: Icon(Icons.hub_rounded, color: brand)),
-      title: const Text('Social Studio', style: TextStyle(fontWeight: FontWeight.w800)),
-      subtitle: const Text('Live Space • Live Circle • Together Board • Time Capsule'),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SocialSuitePage())),
-    )),
-    Card(child: ListTile(
-      leading: Icon(updateAvailable ? Icons.system_update : Icons.system_update_alt, color: brand),
-      title: Text(updateAvailable ? 'Update available • $latestVersion' : updateCheckCompleted ? 'Track360 is up-to-date' : 'App updates'),
-      subtitle: Text(updateDownloading
-        ? 'Downloading update: ${(updateProgress * 100).round()}%'
-        : downloadedApkPath.isNotEmpty
-          ? 'Update downloaded. Tap to install.'
-          : updateAvailable
-            ? 'Update found. Download will start automatically.'
-            : updateCheckCompleted
-              ? 'Track360 is up-to-date. You are using the latest version.'
-              : 'Checking for updates automatically when the app starts.'),
-      trailing: updateDownloading
-        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-        : const Icon(Icons.chevron_right),
-      onTap: () {
-        if (downloadedApkPath.isNotEmpty) {
-          _showInstallUpdateDialog();
-        } else if (updateAvailable) {
-          _downloadUpdate();
-        } else {
-          _checkForUpdates(showWhenCurrent: true);
-        }
-      },
-    )),
-    Card(child: ListTile(
-      leading: const Icon(Icons.cloud_sync, color: brand),
-      title: const Text('Connect Track360 account'),
-      subtitle: const Text('Sign in, share location with accepted invitations, configure geofences and speed alerts.'),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => const ConnectedFeaturesPage(),
-      )),
-    )),
-    const Card(child: ListTile(leading: Icon(Icons.workspace_premium), title: Text('Premium & Ads'),
-      subtitle: Text('Plan and monetization options are being prepared. Billing and ad delivery are not active until provider accounts are configured.'))),
-    Card(child: ListTile(
-      leading: const CircleAvatar(child: Text('SD', style: TextStyle(fontWeight: FontWeight.w800, color: brand))),
-      title: const Text('About the Developer'),
-      subtitle: const Text('Meet the founder and learn about the vision behind Track360.'),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => const AboutDeveloperPage(),
-      )),
-    )),
-    const Card(child: ListTile(leading: Icon(Icons.settings), title: Text('Settings & privacy'),
-      subtitle: Text('Location permission is requested when you start tracking. Trip history is stored locally; signed-in GPS updates are synced while tracking is active. You can revoke sharing invitations.'))),
-    Card(child: ListTile(leading: const Icon(Icons.gps_fixed), title: const Text('GPS permission settings'),
-      onTap: () => Geolocator.openAppSettings())),
-  ]);
-}
+  Widget _morePage() => ListView(
+    padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+    children: [
+      const Text('More', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF17233D))),
+      const SizedBox(height: 4),
+      Text('Your tools and app preferences.', style: TextStyle(color: Colors.blueGrey.shade600)),
+      const SizedBox(height: 20),
+      _moreSection('SOCIAL', [
+        _moreTile(Icons.hub_rounded, 'Social Studio', 'Spaces, circles, shared boards and capsules',
+          () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SocialSuitePage()))),
+        _moreTile(Icons.people_alt_rounded, 'Connected features', 'Account, location sharing and alerts',
+          () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectedFeaturesPage()))),
+      ]),
+      _moreSection('APP', [
+        Card(child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          leading: Container(width: 42, height: 42, decoration: BoxDecoration(color: const Color(0xFFEAF0FF), borderRadius: BorderRadius.circular(13)),
+            child: Icon(updateAvailable ? Icons.system_update_rounded : Icons.system_update_alt_rounded, color: brand)),
+          title: Text(updateAvailable ? 'Update available • $latestVersion' : updateCheckCompleted ? 'You are up to date' : 'App updates',
+            style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text(updateDownloading
+            ? 'Downloading update: ${(updateProgress * 100).round()}%'
+            : downloadedApkPath.isNotEmpty ? 'Update downloaded. Tap to install.'
+            : updateAvailable ? 'A new version is ready.'
+            : updateCheckCompleted ? 'You are using the latest version.'
+            : 'Check for the latest Track360 version.'),
+          trailing: updateDownloading
+            ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(Icons.chevron_right),
+          onTap: () {
+            if (downloadedApkPath.isNotEmpty) {
+              _showInstallUpdateDialog();
+            } else if (updateAvailable) {
+              _downloadUpdate();
+            } else {
+              _checkForUpdates(showWhenCurrent: true);
+            }
+          },
+        )),
+        _moreTile(Icons.workspace_premium_rounded, 'Premium & ads', 'Subscription and ad options',
+          () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Premium options are coming soon.')))),
+      ]),
+      _moreSection('ABOUT & SETTINGS', [
+        _moreTile(Icons.person_rounded, 'About the developer', 'Learn about the person behind Track360',
+          () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutDeveloperPage()))),
+        _moreTile(Icons.privacy_tip_outlined, 'Settings & privacy', 'Tracking and location-sharing information',
+          () => showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+            title: const Text('Privacy & settings'),
+            content: const Text('Location permission is requested when you start tracking. Trip history stays on this device. Shared location is visible only to people you approve.'),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+          ))),
+        _moreTile(Icons.gps_fixed_rounded, 'GPS permissions', 'Manage location access on this device',
+          () => Geolocator.openAppSettings()),
+      ]),
+      const SizedBox(height: 14),
+      Center(child: Text('TRACK360  •  YOUR JOURNEY, YOUR WAY', style: TextStyle(color: Colors.blueGrey.shade400, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1))),
+    ],
+  );
+
+  Widget _moreSection(String title, List<Widget> children) => Padding(
+    padding: const EdgeInsets.only(bottom: 18),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(padding: const EdgeInsets.only(left: 4, bottom: 8),
+        child: Text(title, style: TextStyle(color: Colors.blueGrey.shade500, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.1))),
+      ...children,
+    ]),
+  );
+
+  Widget _moreTile(IconData icon, String title, String subtitle, VoidCallback onTap) => Card(
+    child: ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      leading: Container(width: 42, height: 42,
+        decoration: BoxDecoration(color: const Color(0xFFEAF0FF), borderRadius: BorderRadius.circular(13)),
+        child: Icon(icon, color: brand, size: 21)),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+      subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
+      trailing: const Icon(Icons.chevron_right_rounded, color: Colors.blueGrey),
+      onTap: onTap,
+    ),
+  );
 
 
 class AboutDeveloperPage extends StatelessWidget {
