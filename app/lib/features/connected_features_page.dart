@@ -22,19 +22,12 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
   final password = TextEditingController();
   final email = TextEditingController();
   final inviteUsername = TextEditingController();
-  final fenceName = TextEditingController();
-  final fenceLat = TextEditingController();
-  final fenceLng = TextEditingController();
-  final fenceRadius = TextEditingController(text: '250');
-  final speedLimit = TextEditingController(text: '80');
   bool registerMode = false;
   bool busy = false;
   bool signedIn = false;
   int? currentUserId;
   String message = '';
   List<dynamic> shares = [];
-  List<dynamic> fences = [];
-  List<dynamic> alerts = [];
   Timer? sharePollTimer;
   StreamSubscription<String>? pushTokenSubscription;
 
@@ -57,11 +50,6 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
     password.dispose();
     email.dispose();
     inviteUsername.dispose();
-    fenceName.dispose();
-    fenceLat.dispose();
-    fenceLng.dispose();
-    fenceRadius.dispose();
-    speedLimit.dispose();
     sharePollTimer?.cancel();
     pushTokenSubscription?.cancel();
     super.dispose();
@@ -124,17 +112,12 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
 
   Future<void> _refresh() async {
     try {
-      final results = await Future.wait([
-        api.getShares(), api.getGeofences(), api.getAlerts(), api.getAlertPreferences(),
-      ]);
+      final latestShares = await api.getShares();
       final myId = await api.currentUserId;
       if (!mounted) return;
       setState(() {
         currentUserId = myId;
-        shares = results[0] as List<dynamic>;
-        fences = results[1] as List<dynamic>;
-        alerts = results[2] as List<dynamic>;
-        speedLimit.text = (results[3] as Map<String, dynamic>)['speed_limit_kph'].toString();
+        shares = latestShares;
       });
     } catch (e) {
       if (mounted) setState(() => message = e.toString().replaceFirst('Exception: ', ''));
@@ -182,20 +165,6 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
   Future<void> _startCall(int peerId, String peerName, {bool video = false}) =>
       CallCoordinator.instance.startCall(peerId, peerName, video: video);
 
-  Future<void> _createFence() async {
-    final lat = double.tryParse(fenceLat.text.trim());
-    final lng = double.tryParse(fenceLng.text.trim());
-    final radius = int.tryParse(fenceRadius.text.trim());
-    if (fenceName.text.trim().isEmpty || lat == null || lng == null || radius == null ||
-        lat < -90 || lat > 90 || lng < -180 || lng > 180 || radius < 50 || radius > 50000) {
-      setState(() => message = 'Enter a name, valid coordinates and radius (50–50000 m).');
-      return;
-    }
-    await _run(() => api.createGeofence(
-      name: fenceName.text.trim(), latitude: lat, longitude: lng, radiusM: radius,
-    ), 'Geofence saved.');
-    await _refresh();
-  }
 
   Future<void> _showSharedLocation(int id) async {
     await _run(() async {
@@ -367,66 +336,6 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
             ]),
           );
         }),
-      ]),
-      _section('Geofences', Icons.fence, [
-        TextField(controller: fenceName, decoration: const InputDecoration(labelText: 'Place name')),
-        Row(children: [
-          Expanded(child: TextField(controller: fenceLat, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-            decoration: const InputDecoration(labelText: 'Latitude'))),
-          const SizedBox(width: 8),
-          Expanded(child: TextField(controller: fenceLng, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-            decoration: const InputDecoration(labelText: 'Longitude'))),
-        ]),
-        TextField(controller: fenceRadius, keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Radius in metres')),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(onPressed: () async {
-          final p = await Geolocator.getCurrentPosition();
-          setState(() { fenceLat.text = p.latitude.toStringAsFixed(6); fenceLng.text = p.longitude.toStringAsFixed(6); });
-        }, icon: const Icon(Icons.my_location), label: const Text('Use current location')),
-        FilledButton(onPressed: _createFence, child: const Text('Save geofence')),
-        if (fences.isEmpty) const Text('No geofences configured.')
-        else ...fences.map((f) => ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(f['name'].toString()),
-          subtitle: Text('${f['latitude']}, ${f['longitude']} • ${f['radius_m']} m radius'),
-          trailing: IconButton(
-            icon: const Icon(Icons.delete_outline),
-            tooltip: 'Delete geofence',
-            onPressed: () async {
-              final id = int.tryParse(f['id'].toString());
-              if (id != null) await _run(() => api.deleteGeofence(id), 'Geofence deleted.');
-              await _refresh();
-            },
-          ),
-        )),
-      ]),
-      _section('Speed alerts & notifications', Icons.speed, [
-        TextField(controller: speedLimit, keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Overspeed limit (km/h)')),
-        FilledButton(onPressed: () async {
-          final limit = int.tryParse(speedLimit.text);
-          if (limit == null || limit < 10 || limit > 300) {
-            setState(() => message = 'Enter a speed limit between 10 and 300 km/h.');
-            return;
-          }
-          await _run(() => api.updateAlertPreferences(limit), 'Speed alert limit saved.');
-        }, child: const Text('Save speed limit')),
-        if (alerts.isEmpty) const Text('No alerts yet. New alerts appear after location updates reach the server.')
-        else ...alerts.map((a) => ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(a['kind'] == 'overspeed' ? Icons.speed : Icons.fence),
-          title: Text(a['message'].toString()),
-          subtitle: Text(a['created_at'].toString()),
-          trailing: a['acknowledged_at'] == null ? IconButton(
-            icon: const Icon(Icons.done), tooltip: 'Acknowledge',
-            onPressed: () async {
-              final id = int.tryParse(a['id'].toString());
-              if (id != null) await _run(() => api.acknowledgeAlert(id), 'Alert acknowledged.');
-              await _refresh();
-            },
-          ) : const Icon(Icons.check_circle, color: Colors.green),
-        )),
       ]),
       _section('Premium & Ads', Icons.workspace_premium, const [
         Text('Free and Premium plan structure is reserved in the product design. Subscription billing and ad serving remain disabled until payment and ad-network accounts, app IDs and policy disclosures are configured. No fake purchases or ads are shown.'),
