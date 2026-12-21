@@ -1,12 +1,12 @@
 # Track360 — Product Specification
 
 ## 1. Product goal
-Build a privacy-first GPS and vehicle tracking service that works across Android, iOS and Windows, initially for users in India.
+Build a privacy-first live location and friend communication service that works across Android, iOS and Windows, initially for users in India.
 
 ## 2. MVP modules
 1. **Home** — tracking overview and quick actions.
 2. **Live Tracking** — user's own location and consent-based location sharing.
-3. **My Vehicles** — add and manage vehicles and compatible hardware trackers.
+3. **Chat** — one-to-one messaging, presence, voice and video calls.
 4. **People** — manage location-sharing invitations and permissions.
 5. **History** — saved routes, date filter, distance, duration and playback.
 6. **Alerts** — geofence, overspeed and device-offline alerts.
@@ -31,12 +31,9 @@ Each main action should open a dedicated screen rather than overcrowding one pag
 - Share another person's location only after that person accepts an invitation.
 - Use expiring/revocable share links; never expose a location publicly by default.
 
-## 5. Vehicle hardware
-- Support only documented/compatible GPS tracker models and protocols.
-- Store device identity and vehicle association securely.
-- Show last-known position and last-seen time.
-- Show speed, heading and ignition only when the device actually reports reliable values.
-- Hardware tracking requires a powered tracker and a working SIM/data plan.
+## 5. Friend communication
+- Voice and Android-first video calls, with consent and camera/microphone controls.
+- Vehicle hardware tracking is retired.
 
 ## 6. Maps
 - Offer OpenStreetMap-based maps and an optional Google Maps provider.
@@ -44,8 +41,8 @@ Each main action should open a dedicated screen rather than overcrowding one pag
 - Review provider terms, attribution, quotas and pricing before production use.
 
 ## 7. Monetization
-- Free: basic tracking, limited vehicle slots/history and clearly labeled ads.
-- Premium: ad-free experience, longer history, more vehicles and advanced alerts.
+- Free: basic tracking, limited history and clearly labeled ads.
+- Premium: ad-free experience, longer history, advanced alerts.
 - Future business/fleet tier: team access and fleet reporting.
 - Subscription pricing, payment gateway and ad network are not configured yet.
 
@@ -60,7 +57,7 @@ Each main action should open a dedicated screen rather than overcrowding one pag
 ## 9. Suggested architecture
 - Flutter client for Android, iOS, Windows and web.
 - Django REST Framework API.
-- PostgreSQL for users, vehicles, trackers, trips and route points.
+- PostgreSQL for users, trips, route points, chat messages and call invitations.
 - WebSockets for live location updates.
 - Background location collection only with explicit permissions and platform-compliant foreground/background behavior.
 - Firebase Cloud Messaging for push notifications.
@@ -70,7 +67,7 @@ Each main action should open a dedicated screen rather than overcrowding one pag
 2. App navigation, onboarding and account/authentication.
 3. Consent-based phone GPS and live map.
 4. Trip recording, route trail and history playback.
-5. Vehicle and GPS hardware integrations.
+5. Android-first video calls and device verification.
 6. Geofence/overspeed/offline alerts.
 7. Premium, ads, payments and admin tools.
 8. Security review, device testing and publishing.

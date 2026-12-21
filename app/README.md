@@ -14,4 +14,4 @@ flutter run
 The Flutter CLI generates the native platform scaffolding. See the official [Flutter create guide](https://docs.flutter.dev/reference/create-new-app).
 
 ## Current scope
-The current app is a navigation and UI preview. It does not yet access GPS, display a live map, record trips, connect to a backend, or track hardware devices.
+Phone location and trip history, friend sharing and chat, voice calls, and Android-first video calls. See [video calling setup](../docs/VIDEO_CALL_SETUP.md) for Railway and TURN configuration. Vehicle tracking is retired.

@@ -133,7 +133,18 @@ class CallInvitation(models.Model):
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="pending")
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
+    call_type = models.CharField(max_length=8, choices=[("voice", "Voice"), ("video", "Video")], default="voice")
 
+
+class CallSignal(models.Model):
+    invitation = models.ForeignKey(CallInvitation, on_delete=models.CASCADE, related_name="signals")
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    kind = models.CharField(max_length=16)
+    payload = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["invitation", "id"], name="call_signal_invite_id_idx")]
 
 
 class FCMDevice(models.Model):

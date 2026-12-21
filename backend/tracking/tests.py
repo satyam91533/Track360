@@ -25,14 +25,12 @@ class Track360ApiTests(APITestCase):
         self.assertEqual(token.status_code, status.HTTP_200_OK)
         self.assertIn("access", token.data)
 
-    def test_vehicle_list_is_account_scoped(self):
-        Vehicle.objects.create(owner=self.owner, name="My bike")
-        Vehicle.objects.create(owner=self.viewer, name="Other bike")
+    def test_vehicle_endpoints_disabled_without_deleting_old_records(self):
+        Vehicle.objects.create(owner=self.owner, name="Old bike")
         self.client.force_authenticate(self.owner)
-        response = self.client.get("/api/vehicles/")
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]["name"], "My bike")
+        self.assertEqual(self.client.get("/api/vehicles/").status_code, 404)
+        self.assertEqual(self.client.post("/api/devices/ingest/", {}, format="json").status_code, 404)
+        self.assertEqual(Vehicle.objects.filter(owner=self.owner).count(), 1)
 
     def test_trip_route_points_and_finish(self):
         self.client.force_authenticate(self.owner)
@@ -119,7 +117,7 @@ class Track360ApiTests(APITestCase):
         self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
 
 
-    def test_offline_checker_creates_only_one_alert_per_offline_period(self):
+    def test_retired_offline_checker_does_not_create_alerts(self):
         vehicle = Vehicle.objects.create(owner=self.owner, name="Test bike")
         TrackerDevice.objects.create(
             vehicle=vehicle, device_id="tracker-test-001",
@@ -128,7 +126,7 @@ class Track360ApiTests(APITestCase):
         call_command("check_offline_devices", minutes=15)
         call_command("check_offline_devices", minutes=15)
         self.assertEqual(
-            AlertEvent.objects.filter(owner=self.owner, kind="device_offline").count(), 1
+            AlertEvent.objects.filter(owner=self.owner, kind="device_offline").count(), 0
         )
 
 

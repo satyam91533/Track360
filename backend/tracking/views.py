@@ -1,21 +1,19 @@
-import hashlib
-import hmac
-import os
 from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.http import JsonResponse
 from django.utils import timezone
 from django.db.models import Q
+from django.db import transaction
 from rest_framework import viewsets, status
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import generics
 from .serializers import RegisterSerializer
-from .models import Vehicle, Trip, RoutePoint, LocationShare, Geofence, LocationPing, TrackerDevice, CallInvitation, FCMDevice
+from .models import Trip, RoutePoint, LocationShare, Geofence, LocationPing, CallInvitation, CallSignal, FCMDevice
 from .alert_service import evaluate_location
 from .fcm import send_user_notification
-from .serializers import VehicleSerializer, TripSerializer, RoutePointSerializer, LocationShareSerializer, GeofenceSerializer, LocationPingSerializer
+from .serializers import TripSerializer, RoutePointSerializer, LocationShareSerializer, GeofenceSerializer, LocationPingSerializer
 
 User = get_user_model()
 
@@ -28,23 +26,12 @@ class RegisterView(generics.CreateAPIView):
 def health(request):
     return JsonResponse({"ok": True, "service": "Track360 API", "time": timezone.now().isoformat()})
 
-class VehicleViewSet(viewsets.ModelViewSet):
-    serializer_class = VehicleSerializer
-    def get_queryset(self):
-        return Vehicle.objects.filter(owner=self.request.user)
-    def perform_create(self, serializer):
-        serializer.save(owner=self.request.user)
-
 class TripViewSet(viewsets.ModelViewSet):
     serializer_class = TripSerializer
     def get_queryset(self):
-        return Trip.objects.filter(owner=self.request.user).prefetch_related("points")
+        return Trip.objects.filter(owner=self.request.user, source="phone", vehicle__isnull=True).prefetch_related("points")
     def perform_create(self, serializer):
-        vehicle = serializer.validated_data.get("vehicle")
-        if vehicle and vehicle.owner_id != self.request.user.id:
-            from rest_framework.exceptions import ValidationError
-            raise ValidationError({"vehicle": "Vehicle does not belong to this account."})
-        serializer.save(owner=self.request.user)
+        serializer.save(owner=self.request.user, source="phone", vehicle=None)
     @action(detail=True, methods=["post"])
     def points(self, request, pk=None):
         trip = self.get_object()
@@ -111,7 +98,7 @@ class LocationShareViewSet(viewsets.ModelViewSet):
         share = self.get_object()
         if share.viewer_id != request.user.id or not share.active:
             return Response({"detail": "An accepted, active invitation is required."}, status=403)
-        ping = LocationPing.objects.filter(owner=share.owner).first()
+        ping = LocationPing.objects.filter(owner=share.owner, vehicle__isnull=True).first()
         if not ping:
             return Response({"detail": "No location is available yet."}, status=404)
         if ping.recorded_at < timezone.now() - timedelta(minutes=10):
@@ -139,36 +126,10 @@ def latest_location(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def my_latest_location(request):
-    ping = LocationPing.objects.filter(owner=request.user).first()
+    ping = LocationPing.objects.filter(owner=request.user, vehicle__isnull=True).first()
     if not ping:
         return Response({"detail": "No location has been shared."}, status=404)
     return Response(LocationPingSerializer(ping).data)
-
-@api_view(["POST"])
-@permission_classes([AllowAny])
-def device_ingest(request):
-    device_id = request.headers.get("X-Track360-Device")
-    token = request.headers.get("X-Track360-Token", "")
-    if not device_id or not token:
-        return Response({"detail": "Device credentials required."}, status=401)
-    try:
-        device = TrackerDevice.objects.select_related("vehicle__owner").get(device_id=device_id, is_active=True)
-    except TrackerDevice.DoesNotExist:
-        return Response({"detail": "Unknown device."}, status=401)
-    digest = hashlib.sha256(token.encode()).hexdigest()
-    if not hmac.compare_digest(digest, device.token_hash):
-        return Response({"detail": "Invalid device credentials."}, status=401)
-    serializer = LocationPingSerializer(data=request.data)
-    serializer.is_valid(raise_exception=True)
-    ping = serializer.save(owner=device.vehicle.owner, vehicle=device.vehicle)
-    evaluate_location(ping)
-    device.last_latitude = ping.latitude
-    device.last_longitude = ping.longitude
-    device.last_seen = timezone.now()
-    device.offline_alerted_at = None
-    device.save(update_fields=["last_latitude", "last_longitude", "last_seen", "offline_alerted_at"])
-    return Response({"accepted": True, "received_at": device.last_seen}, status=201)
-
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
@@ -187,7 +148,7 @@ def authorize_voice_call(request):
     now = timezone.now()
     invitation = CallInvitation.objects.filter(
         Q(caller=request.user, callee_id=peer_id) | Q(caller_id=peer_id, callee=request.user),
-        room_id=room_id,
+        room_id=room_id, call_type="voice",
         status__in=["pending", "accepted"],
         expires_at__gt=now,
     ).first()
@@ -219,9 +180,13 @@ def call_invitations(request):
             "callee_id": call.callee_id,
             "callee_username": call.callee.username,
             "status": call.status,
+            "call_type": call.call_type,
             "expires_at": call.expires_at,
         } for call in calls])
 
+    call_type = request.data.get("call_type", "voice")
+    if call_type not in ("voice", "video"):
+        return Response({"detail": "Call type must be voice or video."}, status=400)
     try:
         peer_id = int(request.data.get("peer_id"))
     except (TypeError, ValueError):
@@ -241,15 +206,17 @@ def call_invitations(request):
         peer = User.objects.get(id=peer_id)
     except User.DoesNotExist:
         return Response({"detail": "Track360 friend not found."}, status=404)
+    # Remove stale negotiation data, but retain call history.
+    CallSignal.objects.filter(invitation__expires_at__lte=now).delete()
     CallInvitation.objects.filter(
         caller=request.user, callee=peer, status="pending", expires_at__gt=now
     ).update(status="ended")
     invitation = CallInvitation.objects.create(
-        caller=request.user, callee=peer, expires_at=now + timedelta(seconds=60)
+        caller=request.user, callee=peer, call_type=call_type, expires_at=now + timedelta(seconds=60)
     )
     send_user_notification(
-        peer, f"Incoming call from {request.user.username}", "Open Track360 to answer the call.",
-        {"type": "incoming_call", "invitation_id": invitation.id, "room_id": str(invitation.room_id)},
+        peer, f"Incoming {call_type} call from {request.user.username}", "Open Track360 to answer the call.",
+        {"type": "incoming_call", "invitation_id": invitation.id, "room_id": str(invitation.room_id), "call_type": call_type},
     )
     return Response({
         "id": invitation.id,
@@ -257,15 +224,17 @@ def call_invitations(request):
         "caller_id": invitation.caller_id,
         "callee_id": invitation.callee_id,
         "status": invitation.status,
+        "call_type": invitation.call_type,
         "expires_at": invitation.expires_at,
     }, status=201)
 
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
+@transaction.atomic
 def respond_call_invitation(request, invitation_id):
     try:
-        invitation = CallInvitation.objects.select_related("caller", "callee").get(id=invitation_id)
+        invitation = CallInvitation.objects.select_for_update().get(id=invitation_id)
     except CallInvitation.DoesNotExist:
         return Response({"detail": "Call invitation not found."}, status=404)
     if request.user.id not in (invitation.caller_id, invitation.callee_id):
@@ -276,13 +245,24 @@ def respond_call_invitation(request, invitation_id):
             return Response({"detail": "Only the invited friend can answer this call."}, status=403)
         if invitation.status != "pending" or invitation.expires_at <= timezone.now():
             return Response({"detail": "This call invitation has expired or is no longer pending."}, status=410)
+        if action_name == "accept":
+            now = timezone.now()
+            if not LocationShare.objects.filter(
+                Q(owner_id=invitation.caller_id, viewer_id=invitation.callee_id) |
+                Q(owner_id=invitation.callee_id, viewer_id=invitation.caller_id),
+                accepted_at__isnull=False, revoked_at__isnull=True, expires_at__gt=now,
+            ).exists():
+                return Response({"detail": "Friend connection is no longer active."}, status=403)
+            invitation.expires_at = now + timedelta(hours=2)
         invitation.status = "accepted" if action_name == "accept" else "rejected"
     elif action_name == "end":
         invitation.status = "ended"
     else:
         return Response({"detail": "Action must be accept, reject or end."}, status=400)
-    invitation.save(update_fields=["status"])
-    return Response({"id": invitation.id, "room_id": str(invitation.room_id), "status": invitation.status})
+    invitation.save(update_fields=["status", "expires_at"])
+    if invitation.status in ("ended", "rejected"):
+        invitation.signals.all().delete()
+    return Response({"id": invitation.id, "room_id": str(invitation.room_id), "status": invitation.status, "call_type": invitation.call_type})
 
 
 

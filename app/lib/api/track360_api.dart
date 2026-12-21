@@ -152,10 +152,19 @@ class Track360Api {
 
   Future<List<dynamic>> getCallInvitations() async =>
       (await _request('GET', 'calls/invitations/'))['items'] as List<dynamic>;
-  Future<Map<String, dynamic>> createCallInvitation(int peerId) async =>
-      _request('POST', 'calls/invitations/', body: {'peer_id': peerId});
+  Future<Map<String, dynamic>> createCallInvitation(int peerId, {bool video = false}) async =>
+      _request('POST', 'calls/invitations/', body: {'peer_id': peerId, 'call_type': video ? 'video' : 'voice'});
   Future<Map<String, dynamic>> respondCallInvitation(int id, String action) async =>
       _request('POST', 'calls/invitations/$id/respond/', body: {'action': action});
+
+  Future<Map<String, dynamic>> getVideoIce(int id) =>
+      _request('GET', 'calls/invitations/$id/ice/').timeout(const Duration(seconds: 12));
+  Future<Map<String, dynamic>> pollVideoSignals(int id, int after) =>
+      _request('GET', 'calls/invitations/$id/signals/?after=$after').timeout(const Duration(seconds: 12));
+  Future<void> sendVideoSignal(int id, Map<String, dynamic> signal) async {
+    await _request('POST', 'calls/invitations/$id/signals/', body: signal)
+        .timeout(const Duration(seconds: 12));
+  }
 
   Future<List<dynamic>> getShares() async => (await _request('GET', 'shares/'))['items'] as List<dynamic>;
   Future<void> createShare(String username) async {

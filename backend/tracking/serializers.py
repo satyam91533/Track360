@@ -1,11 +1,5 @@
 from rest_framework import serializers
-from .models import Vehicle, Trip, RoutePoint, LocationShare, Geofence, LocationPing
-
-class VehicleSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Vehicle
-        fields = ["id", "name", "registration_number", "vehicle_type", "created_at"]
-        read_only_fields = ["id", "created_at"]
+from .models import Trip, RoutePoint, LocationShare, Geofence, LocationPing
 
 class RoutePointSerializer(serializers.ModelSerializer):
     class Meta:
@@ -17,8 +11,8 @@ class TripSerializer(serializers.ModelSerializer):
     points = RoutePointSerializer(many=True, read_only=True)
     class Meta:
         model = Trip
-        fields = ["id", "vehicle", "source", "started_at", "ended_at", "distance_m", "is_recording", "points"]
-        read_only_fields = ["id", "owner", "created_at"]
+        fields = ["id", "source", "started_at", "ended_at", "distance_m", "is_recording", "points"]
+        read_only_fields = ["id", "owner", "created_at", "source"]
 
 class LocationShareSerializer(serializers.ModelSerializer):
     expires_at = serializers.DateTimeField(required=False)

@@ -10,7 +10,7 @@ from .serializers import AlertEventSerializer, AlertPreferenceSerializer
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def alerts(request):
-    items = AlertEvent.objects.filter(owner=request.user)[:100]
+    items = AlertEvent.objects.filter(owner=request.user).exclude(kind="device_offline")[:100]
     return Response(AlertEventSerializer(items, many=True).data)
 
 

@@ -1,4 +1,4 @@
 from django.contrib import admin
-from .models import Vehicle, TrackerDevice, Trip, RoutePoint, LocationShare, Geofence, LocationPing, AlertEvent, AlertPreference
+from .models import Trip, RoutePoint, LocationShare, Geofence, LocationPing, AlertEvent, AlertPreference
 
-admin.site.register([Vehicle, TrackerDevice, Trip, RoutePoint, LocationShare, Geofence, LocationPing, AlertEvent, AlertPreference])
+admin.site.register([Trip, RoutePoint, LocationShare, Geofence, LocationPing, AlertEvent, AlertPreference])

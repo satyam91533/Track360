@@ -17,6 +17,8 @@ if manifest.exists():
         ("android.permission.FOREGROUND_SERVICE_LOCATION", None),
         ("android.permission.WAKE_LOCK", None),
         ("android.permission.RECORD_AUDIO", None),
+        ("android.permission.CAMERA", None),
+        ("android.permission.POST_NOTIFICATIONS", None),
         ("android.permission.MODIFY_AUDIO_SETTINGS", None),
         ("android.permission.REQUEST_INSTALL_PACKAGES", None),
     ]
@@ -25,6 +27,12 @@ if manifest.exists():
         if name not in existing:
             node = ET.Element("uses-permission")
             node.set(android + "name", name)
+            root.insert(0, node)
+    for name in ("android.hardware.camera", "android.hardware.camera.autofocus"):
+        if not any(node.get(android + "name") == name for node in root.findall("uses-feature")):
+            node = ET.Element("uses-feature")
+            node.set(android + "name", name)
+            node.set(android + "required", "false")
             root.insert(0, node)
     tree.write(manifest, encoding="utf-8", xml_declaration=True)
 
@@ -40,9 +48,11 @@ if plist.exists():
     if "NSMicrophoneUsageDescription" not in content:
         microphone = """
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Track360 uses the microphone only when you start or answer an internet voice call.</string>
+	<string>Track360 uses the microphone only when you start or answer an internet call.</string>
 """
         content = content.replace("</dict>", microphone + "</dict>")
+    if "NSCameraUsageDescription" not in content:
+        content = content.replace("</dict>", "\n<key>NSCameraUsageDescription</key>\n<string>Track360 uses your camera only during video calls you start or accept.</string>\n</dict>")
     if "NSLocationWhenInUseUsageDescription" not in content:
         content = content.replace("</dict>", additions + "</dict>")
     if "<key>UIBackgroundModes</key>" not in content:
@@ -101,6 +111,7 @@ if main_dart.exists():
     if "Future<void> _firebaseMessagingBackgroundHandler" not in dart:
         dart = dart.replace(
             "void main() => runApp(const Track360App());",
+            "@pragma('vm:entry-point')\n"
             "Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {\n"
             "  await Firebase.initializeApp();\n"
             "}\n\n"

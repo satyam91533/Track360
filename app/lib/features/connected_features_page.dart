@@ -7,7 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import '../api/track360_api.dart';
 import 'friends_live_map_page.dart';
 import 'google_maps_page.dart';
-import 'voice_call_page.dart';
+import 'call_coordinator.dart';
 
 class ConnectedFeaturesPage extends StatefulWidget {
   const ConnectedFeaturesPage({super.key});
@@ -35,10 +35,7 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
   List<dynamic> shares = [];
   List<dynamic> fences = [];
   List<dynamic> alerts = [];
-  Timer? callPollTimer;
   Timer? sharePollTimer;
-  bool incomingDialogShowing = false;
-  final Set<int> handledIncomingCalls = <int>{};
   StreamSubscription<String>? pushTokenSubscription;
 
   @override
@@ -65,7 +62,6 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
     fenceLng.dispose();
     fenceRadius.dispose();
     speedLimit.dispose();
-    callPollTimer?.cancel();
     sharePollTimer?.cancel();
     pushTokenSubscription?.cancel();
     super.dispose();
@@ -81,7 +77,6 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
       setState(() => signedIn = true);
       await _registerPushToken();
       await _refresh();
-      _startCallPolling();
       _startSharePolling();
     }
   }
@@ -108,7 +103,6 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
       if (mounted) setState(() => signedIn = true);
       await _registerPushToken();
       await _refresh();
-      _startCallPolling();
       _startSharePolling();
     }, 'Connected to Track360 server.');
   }
@@ -185,133 +179,8 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
 
 
 
-  void _startCallPolling() {
-    callPollTimer?.cancel();
-    callPollTimer = Timer.periodic(const Duration(seconds: 3), (_) => _pollIncomingCalls());
-    _pollIncomingCalls();
-  }
-
-  Future<void> _pollIncomingCalls() async {
-    if (!signedIn || incomingDialogShowing || !mounted) return;
-    try {
-      final calls = await api.getCallInvitations();
-      final myId = currentUserId ?? await api.currentUserId;
-      if (myId == null || !mounted) return;
-      for (final raw in calls) {
-        if (raw is! Map) continue;
-        final call = Map<String, dynamic>.from(raw);
-        final id = int.tryParse(call['id'].toString());
-        final calleeId = int.tryParse(call['callee_id'].toString());
-        final expires = DateTime.tryParse(call['expires_at'].toString());
-        if (id == null || calleeId != myId || call['status'] != 'pending' ||
-            handledIncomingCalls.contains(id) || expires == null ||
-            !expires.isAfter(DateTime.now().toUtc())) continue;
-        handledIncomingCalls.add(id);
-        await _showIncomingCall(call);
-        break;
-      }
-    } catch (_) {
-      // A temporary network failure should not interrupt the connected-features screen.
-    }
-  }
-
-  Future<void> _showIncomingCall(Map<String, dynamic> call) async {
-    if (!mounted || incomingDialogShowing) return;
-    incomingDialogShowing = true;
-    final callerName = call['caller_username']?.toString() ?? 'Track360 friend';
-    final answer = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Incoming Track360 call'),
-        content: Text('$callerName is calling you.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Decline'),
-          ),
-          FilledButton.icon(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            icon: const Icon(Icons.call),
-            label: const Text('Accept'),
-          ),
-        ],
-      ),
-    );
-    incomingDialogShowing = false;
-    final id = int.tryParse(call['id'].toString());
-    final peerId = int.tryParse(call['caller_id'].toString());
-    if (id == null || peerId == null || !mounted) return;
-    try {
-      if (answer == true) {
-        await api.respondCallInvitation(id, 'accept');
-        if (!mounted) return;
-        await Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => VoiceCallPage(
-            invitationId: id,
-            roomId: call['room_id'].toString(),
-            peerId: peerId,
-            peerName: callerName,
-            isCaller: false,
-          ),
-        ));
-      } else {
-        await api.respondCallInvitation(id, 'reject');
-      }
-    } catch (e) {
-      if (mounted) setState(() => message = e.toString().replaceFirst('Exception: ', ''));
-    }
-  }
-
-  Future<void> _startCall(int peerId, String peerName) async {
-    if (peerId <= 0) {
-      setState(() => message = 'Could not identify this friend account.');
-      return;
-    }
-    try {
-      final invite = await api.createCallInvitation(peerId);
-      final id = int.parse(invite['id'].toString());
-      final roomId = invite['room_id'].toString();
-      if (!mounted) return;
-      setState(() => message = 'Calling $peerName… waiting for them to answer.');
-      for (var attempt = 0; attempt < 30 && mounted; attempt++) {
-        await Future.delayed(const Duration(seconds: 2));
-        final calls = await api.getCallInvitations();
-        Map<String, dynamic>? current;
-        for (final raw in calls) {
-          if (raw is Map && raw['id'].toString() == id.toString()) {
-            current = Map<String, dynamic>.from(raw);
-            break;
-          }
-        }
-        if (current == null) break;
-        final state = current['status']?.toString();
-        if (state == 'accepted') {
-          if (!mounted) return;
-          setState(() => message = 'Call accepted. Connecting…');
-          await Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => VoiceCallPage(
-              invitationId: id,
-              roomId: roomId,
-              peerId: peerId,
-              peerName: peerName,
-              isCaller: true,
-            ),
-          ));
-          if (mounted) setState(() => message = '');
-          return;
-        }
-        if (state == 'rejected' || state == 'ended') {
-          if (mounted) setState(() => message = '$peerName declined or ended the call.');
-          return;
-        }
-      }
-      try { await api.respondCallInvitation(id, 'end'); } catch (_) {}
-      if (mounted) setState(() => message = 'No answer from $peerName. Call ended.');
-    } catch (e) {
-      if (mounted) setState(() => message = e.toString().replaceFirst('Exception: ', ''));
-    }
-  }
+  Future<void> _startCall(int peerId, String peerName, {bool video = false}) =>
+      CallCoordinator.instance.startCall(peerId, peerName, video: video);
 
   Future<void> _createFence() async {
     final lat = double.tryParse(fenceLat.text.trim());
@@ -366,8 +235,11 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
         actions: [
           if (signedIn) IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
           if (signedIn) IconButton(onPressed: () async {
-            callPollTimer?.cancel();
-            sharePollTimer?.cancel();
+                    sharePollTimer?.cancel();
+            try {
+              final token = await FirebaseMessaging.instance.getToken();
+              if (token != null) await api.unregisterPushToken(token);
+            } catch (_) {}
             await api.signOut();
             if (mounted) setState(() { signedIn = false; message = 'Signed out.'; });
           }, icon: const Icon(Icons.logout)),
@@ -417,8 +289,8 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
       ),
       if (message.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 8),
         child: Text(message, style: const TextStyle(color: Colors.blueGrey))),
-      _section('Voice calling', Icons.call, [
-        const Text('Make an internet voice call to a friend after your sharing invitation is accepted.'),
+      _section('Voice & video calls', Icons.call, [
+        const Text('Call a connected friend by voice or video.'),
         const SizedBox(height: 8),
         if (!shares.any((item) => item is Map && item['accepted_at'] != null && item['revoked_at'] == null))
           const ListTile(
@@ -437,11 +309,12 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
               leading: const CircleAvatar(child: Icon(Icons.person)),
               title: Text(peerName),
               subtitle: const Text('Connected Track360 friend'),
-              trailing: FilledButton.icon(
-                onPressed: peerId == null ? null : () => _startCall(peerId, peerName),
-                icon: const Icon(Icons.call),
-                label: const Text('Call'),
-              ),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(tooltip: 'Voice call', icon: const Icon(Icons.call),
+                  onPressed: peerId == null ? null : () => _startCall(peerId, peerName)),
+                IconButton(tooltip: 'Video call', icon: const Icon(Icons.videocam),
+                  onPressed: peerId == null ? null : () => _startCall(peerId, peerName, video: true)),
+              ]),
             );
           }),
       ]),
@@ -554,9 +427,6 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
             },
           ) : const Icon(Icons.check_circle, color: Colors.green),
         )),
-      ]),
-      _section('Vehicle GPS hardware', Icons.sensors, const [
-        Text('The backend accepts authenticated tracker data using a device ID and secret token. A compatible powered GPS tracker and active SIM/data plan are required. Device provisioning and protocol validation must be completed for the exact tracker model before live vehicle tracking can be enabled.'),
       ]),
       _section('Premium & Ads', Icons.workspace_premium, const [
         Text('Free and Premium plan structure is reserved in the product design. Subscription billing and ad serving remain disabled until payment and ad-network accounts, app IDs and policy disclosures are configured. No fake purchases or ads are shown.'),

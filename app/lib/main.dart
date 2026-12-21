@@ -18,6 +18,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'features/connected_features_page.dart';
 import 'features/chat_page.dart';
+import 'features/call_coordinator.dart';
 import 'features/google_maps_page.dart';
 import 'api/track360_api.dart';
 
@@ -26,21 +27,6 @@ void main() => runApp(const Track360App());
 const brand = Color(0xFF155EEF);
 const historyKey = 'track360_trip_history_v1';
 const activeTripKey = 'track360_active_trip_v1';
-const vehiclesKey = 'track360_vehicles_v1';
-
-class VehicleInfo {
-  const VehicleInfo({required this.id, required this.name, required this.registration, required this.type});
-  final String id;
-  final String name;
-  final String registration;
-  final String type;
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'registration': registration, 'type': type};
-  factory VehicleInfo.fromJson(Map<String, dynamic> json) => VehicleInfo(
-    id: json['id'] as String, name: json['name'] as String,
-    registration: json['registration'] as String? ?? '', type: json['type'] as String? ?? 'Bike',
-  );
-}
-
 class TrackPoint {
   const TrackPoint(this.lat, this.lng, this.time);
   final double lat;
@@ -84,6 +70,8 @@ class Track360App extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Track360', debugShowCheckedModeBanner: false,
+    navigatorKey: CallCoordinator.instance.navigatorKey,
+    scaffoldMessengerKey: CallCoordinator.instance.messengerKey,
     theme: ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(seedColor: brand, brightness: Brightness.light),
@@ -127,7 +115,6 @@ class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
   Trip? activeTrip;
   DateTime? historyDate;
   final List<Trip> trips = [];
-  final List<VehicleInfo> vehicles = [];
   final MapController mapController = MapController();
   bool updateChecking = false;
   bool updateAvailable = false;
@@ -145,12 +132,14 @@ class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
+    CallCoordinator.instance.initialize();
     presenceHeartbeat = Timer.periodic(const Duration(seconds: 45), (_) => _sendPresenceHeartbeat());
     WidgetsBinding.instance.addPostFrameCallback((_) => _sendPresenceHeartbeat());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    CallCoordinator.instance.onLifecycle(state);
     if (state == AppLifecycleState.resumed) _sendPresenceHeartbeat();
   }
 
@@ -168,6 +157,7 @@ class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     presenceHeartbeat?.cancel();
+    CallCoordinator.instance.dispose();
     positionSub?.cancel();
     super.dispose();
   }
@@ -197,11 +187,6 @@ class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
           historyKey,
           jsonEncode(trips.map((trip) => trip.toJson()).toList()),
         );
-      }
-      final savedVehicles = prefs.getString(vehiclesKey);
-      if (savedVehicles != null) {
-        final decodedVehicles = jsonDecode(savedVehicles) as List;
-        vehicles.addAll(decodedVehicles.map((e) => VehicleInfo.fromJson(Map<String, dynamic>.from(e))));
       }
     } catch (_) { status = 'Could not read saved trip history'; }
     if (mounted) setState(() => loading = false);
@@ -673,78 +658,6 @@ class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
       ])),
     ]);
   }
-
-  Future<void> _addVehicle() async {
-    final nameController = TextEditingController();
-    final registrationController = TextEditingController();
-    String type = 'Bike';
-    final accepted = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(builder: (context, dialogSetState) => AlertDialog(
-        title: const Text('Add a vehicle'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: nameController, textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Vehicle name', hintText: 'My bike')),
-          const SizedBox(height: 10),
-          TextField(controller: registrationController, textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(labelText: 'Registration number (optional)')),
-          const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
-            value: type,
-            decoration: const InputDecoration(labelText: 'Vehicle type'),
-            items: const ['Bike', 'Car', 'Truck', 'Other'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-            onChanged: (v) => dialogSetState(() => type = v ?? 'Bike'),
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save vehicle')),
-        ],
-      )),
-    );
-    final name = nameController.text.trim();
-    final registration = registrationController.text.trim().toUpperCase();
-    nameController.dispose();
-    registrationController.dispose();
-    if (accepted == true && name.isNotEmpty) {
-      final vehicle = VehicleInfo(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
-        name: name, registration: registration, type: type,
-      );
-      setState(() => vehicles.insert(0, vehicle));
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(vehiclesKey, jsonEncode(vehicles.map((v) => v.toJson()).toList()));
-    }
-  }
-
-  Future<void> _deleteVehicle(VehicleInfo vehicle) async {
-    setState(() => vehicles.removeWhere((v) => v.id == vehicle.id));
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(vehiclesKey, jsonEncode(vehicles.map((v) => v.toJson()).toList()));
-  }
-
-  Widget _vehiclesPage() => ListView(padding: const EdgeInsets.all(18), children: [
-    Row(children: [
-      const Expanded(child: Text('My Vehicles', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800))),
-      FilledButton.icon(onPressed: _addVehicle, icon: const Icon(Icons.add), label: const Text('Add')),
-    ]),
-    const SizedBox(height: 10),
-    if (vehicles.isEmpty)
-      const Card(child: ListTile(leading: Icon(Icons.directions_car, color: brand),
-        title: Text('No vehicles added'), subtitle: Text('Add your bike, car or other vehicle to organise tracking.')))
-    else ...vehicles.map((vehicle) => Card(child: ListTile(
-      leading: CircleAvatar(child: Icon(vehicle.type == 'Bike' ? Icons.two_wheeler : Icons.directions_car)),
-      title: Text(vehicle.name),
-      subtitle: Text(vehicle.registration.isEmpty ? vehicle.type : '${vehicle.type} • ${vehicle.registration}'),
-      trailing: PopupMenuButton<String>(
-        onSelected: (value) { if (value == 'delete') _deleteVehicle(vehicle); },
-        itemBuilder: (_) => const [PopupMenuItem(value: 'delete', child: Text('Delete vehicle'))],
-      ),
-    ))),
-    const SizedBox(height: 10),
-    const Card(child: ListTile(leading: Icon(Icons.sim_card), title: Text('Independent vehicle tracking'),
-      subtitle: Text('A compatible GPS tracker with active SIM/data is needed to see a vehicle when your phone is not with it. Device pairing will be connected in the next integration stage.'))),
-  ]);
 
   Future<void> _chooseHistoryDate() async {
     final selected = await showDatePicker(

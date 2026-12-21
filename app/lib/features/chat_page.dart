@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../api/track360_api.dart';
 import 'connected_features_page.dart';
+import 'call_coordinator.dart';
 
 const _chatBlue = Color(0xFF315BE8);
 
@@ -247,8 +248,14 @@ class _ChatConversationPageState extends State<ChatConversationPage> {
       title: Row(children: [
         CircleAvatar(backgroundColor: const Color(0xFFEAF0FF), child: Text(widget.username.substring(0, 1).toUpperCase(), style: const TextStyle(color: _chatBlue))),
         const SizedBox(width: 10),
-        Text(widget.username, style: const TextStyle(fontWeight: FontWeight.w700)),
+        Expanded(child: Text(widget.username, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
       ]),
+      actions: [
+        IconButton(tooltip: 'Voice call', icon: const Icon(Icons.call),
+          onPressed: () => CallCoordinator.instance.startCall(widget.peerId, widget.username)),
+        IconButton(tooltip: 'Video call', icon: const Icon(Icons.videocam),
+          onPressed: () => CallCoordinator.instance.startCall(widget.peerId, widget.username, video: true)),
+      ],
     ),
     body: Column(children: [
       Expanded(child: loading
