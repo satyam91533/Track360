@@ -79,9 +79,23 @@ class Track360Api {
         }
       }
     }
-    final decoded = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
+    dynamic decoded;
+    try {
+      decoded = response.body.trim().isEmpty
+          ? <String, dynamic>{}
+          : jsonDecode(response.body);
+    } on FormatException {
+      final contentType = response.headers['content-type'] ?? 'unknown';
+      throw Exception(
+        'Server returned an unexpected HTML/text response '
+        '(HTTP ${response.statusCode}, ${contentType}). '
+        'Please try again after the server is updated.',
+      );
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      final message = decoded is Map ? (decoded['detail'] ?? decoded['non_field_errors'] ?? decoded).toString() : decoded.toString();
+      final message = decoded is Map
+          ? (decoded['detail'] ?? decoded['non_field_errors'] ?? decoded).toString()
+          : decoded.toString();
       throw Exception(message);
     }
     return decoded is Map<String, dynamic> ? decoded : {'items': decoded};
