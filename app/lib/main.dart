@@ -18,6 +18,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'features/connected_features_page.dart';
 import 'features/chat_page.dart';
+import 'features/social_suite_page.dart';
 import 'features/call_coordinator.dart';
 import 'features/google_maps_page.dart';
 import 'api/track360_api.dart';
@@ -921,6 +922,13 @@ class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
 
   Widget _morePage() => ListView(padding: const EdgeInsets.all(18), children: [
     const Text('More', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+    Card(child: ListTile(
+      leading: const CircleAvatar(backgroundColor: Color(0xFFE8EDFF), child: Icon(Icons.hub_rounded, color: brand)),
+      title: const Text('Social Studio', style: TextStyle(fontWeight: FontWeight.w800)),
+      subtitle: const Text('Live Space • Live Circle • Together Board • Time Capsule'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SocialSuitePage())),
+    )),
     Card(child: ListTile(
       leading: Icon(updateAvailable ? Icons.system_update : Icons.system_update_alt, color: brand),
       title: Text(updateAvailable ? 'Update available • $latestVersion' : updateCheckCompleted ? 'Track360 is up-to-date' : 'App updates'),
