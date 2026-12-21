@@ -355,7 +355,7 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
           final revoked = item['revoked_at'] != null;
           return ListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text('\${item['owner_username']} → \${item['invited_username']}'),
+            title: Text('${item['owner_username']} → ${item['invited_username']}'),
             subtitle: Text(revoked ? 'Revoked' : accepted ? 'Accepted' : 'Waiting for acceptance'),
             trailing: Wrap(spacing: 0, children: [
               if (incoming && !accepted && !revoked) ...[
