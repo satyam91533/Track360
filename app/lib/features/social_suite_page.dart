@@ -205,7 +205,18 @@ class _SocialSuitePageState extends State<SocialSuitePage> {
               if (!context.mounted) return;
               showDialog<void>(context: context, builder: (ctx) => AlertDialog(
                 title: Text(item['title'].toString()),
-                content: SingleChildScrollView(child: Text(item['message'].toString())),
+                content: SingleChildScrollView(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(item['message'].toString()),
+                    if ((item['attachment_url'] ?? '').toString().isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      const Text('Attached media link', style: TextStyle(fontWeight: FontWeight.bold)),
+                      SelectableText(item['attachment_url'].toString()),
+                    ],
+                  ],
+                )),
                 actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
               ));
             } catch (e) { _showError(e); }
