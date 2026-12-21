@@ -13,6 +13,7 @@ from .serializers import RegisterSerializer
 from .models import Trip, RoutePoint, LocationShare, Geofence, LocationPing, CallInvitation, CallSignal, FCMDevice
 from .alert_service import evaluate_location
 from .fcm import send_user_notification
+from .privacy import public_user_label
 from .serializers import TripSerializer, RoutePointSerializer, LocationShareSerializer, GeofenceSerializer, LocationPingSerializer
 
 User = get_user_model()
@@ -176,7 +177,7 @@ def call_invitations(request):
             "id": call.id,
             "room_id": str(call.room_id),
             "caller_id": call.caller_id,
-            "caller_username": __import__("tracking.privacy", fromlist=["public_user_label"]).public_user_label(call.caller),
+            "caller_username": public_user_label(call.caller),
             "callee_id": call.callee_id,
             "callee_username": __import__("tracking.privacy", fromlist=["public_user_label"]).public_user_label(call.callee),
             "status": call.status,
@@ -215,7 +216,7 @@ def call_invitations(request):
         caller=request.user, callee=peer, call_type=call_type, expires_at=now + timedelta(seconds=60)
     )
     send_user_notification(
-        peer, f"Incoming {call_type} call from {__import__('tracking.privacy', fromlist=['public_user_label']).public_user_label(request.user)}", "Open Track360 to answer the call.",
+        peer, f"Incoming {call_type} call from {public_user_label(request.user)}", "Open Track360 to answer the call.",
         {"type": "incoming_call", "invitation_id": invitation.id, "room_id": str(invitation.room_id), "call_type": call_type},
     )
     return Response({
