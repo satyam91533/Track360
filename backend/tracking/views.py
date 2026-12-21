@@ -179,7 +179,7 @@ def call_invitations(request):
             "caller_id": call.caller_id,
             "caller_username": public_user_label(call.caller, viewer=request.user),
             "callee_id": call.callee_id,
-            "callee_username": __import__("tracking.privacy", fromlist=["public_user_label"]).public_user_label(call.callee, viewer=request.user),
+            "callee_username": public_user_label(call.callee, viewer=request.user),
             "status": call.status,
             "call_type": call.call_type,
             "expires_at": call.expires_at,
@@ -364,7 +364,7 @@ def chat_messages(request):
         except User.DoesNotExist:
             return Response({"detail": "Friend not found."}, status=404)
         msg = ChatMessage.objects.create(sender=request.user, recipient=recipient, body=body)
-        send_user_notification(recipient, f"New message from {__import__('tracking.privacy', fromlist=['public_user_label']).public_user_label(request.user, viewer=recipient)}", body[:120], {
+        send_user_notification(recipient, f"New message from {public_user_label(request.user, viewer=recipient)}", body[:120], {
             "type": "chat_message", "sender_id": request.user.id, "message_id": msg.id,
         })
         return Response({
