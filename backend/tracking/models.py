@@ -266,6 +266,8 @@ class TimeCapsule(models.Model):
 class PhoneIdentity(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="phone_identity")
     phone_number = models.CharField(max_length=16, unique=True)
+    display_name = models.CharField(max_length=40, blank=True)
+    phone_visible_to_friends = models.BooleanField(default=False)
     verified_at = models.DateTimeField(default=timezone.now)
 
     def __str__(self):
