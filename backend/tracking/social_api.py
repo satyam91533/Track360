@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
@@ -198,7 +198,7 @@ def time_capsules(request):
     message = str(request.data.get("message", ""))[:5000]
     attachment = str(request.data.get("attachment_url", "")).strip()[:1000]
     try:
-        unlock_at = timezone.datetime.fromisoformat(str(request.data.get("unlock_at", "")).replace("Z", "+00:00"))
+        unlock_at = datetime.fromisoformat(str(request.data.get("unlock_at", "")).replace("Z", "+00:00"))
     except (TypeError, ValueError):
         return Response({"detail": "A valid future unlock date is required."}, status=400)
     if timezone.is_naive(unlock_at):
