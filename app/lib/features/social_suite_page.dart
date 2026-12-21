@@ -271,22 +271,45 @@ class _CircleRoomPageState extends State<CircleRoomPage> {
   List<dynamic> locations = []; bool busy = false; bool sharing = false; String status = ''; Timer? refreshTimer; StreamSubscription<Position>? locationSub;
   Future<void> _load() async { try { final x = await api.getCircleLocations(widget.id); if (mounted) setState(() { locations = x; status = ''; }); } catch (e) { if (mounted) setState(() => status = e.toString()); } }
   Future<void> _share() async {
+    if (sharing) {
+      await locationSub?.cancel();
+      locationSub = null;
+      if (mounted) setState(() { sharing = false; status = 'Live location sharing stopped.'; });
+      return;
+    }
     setState(() => busy = true);
     try {
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) throw Exception('Location permission is required.');
-      final p = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        throw Exception('Location permission is required.');
+      }
+      if (!await Geolocator.isLocationServiceEnabled()) throw Exception('Turn on device location services first.');
+      final p = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)),
+      );
       await api.updateCircleLocation(widget.id, p.latitude, p.longitude, accuracy: p.accuracy);
+      locationSub = Geolocator.getPositionStream(locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high, distanceFilter: 10,
+      )).listen((position) {
+        api.updateCircleLocation(widget.id, position.latitude, position.longitude, accuracy: position.accuracy)
+            .catchError((_) {});
+      });
+      if (mounted) setState(() {
+        sharing = true;
+        status = 'Sharing while this screen is open. Tap Stop to end sharing.';
+      });
       await _load();
-      if (mounted) setState(() => status = 'Your location was shared with this circle.');
-    } catch (e) { if (mounted) setState(() => status = e.toString().replaceFirst('Exception: ', '')); }
-    finally { if (mounted) setState(() => busy = false); }
+    } catch (e) {
+      if (mounted) setState(() => status = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
   @override
   void initState() { super.initState(); _load(); refreshTimer = Timer.periodic(const Duration(seconds: 8), (_) => _load()); }
   @override
-  void dispose() { refreshTimer?.cancel(); super.dispose(); }
+  void dispose() { refreshTimer?.cancel(); locationSub?.cancel(); super.dispose(); }
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(widget.name), actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
