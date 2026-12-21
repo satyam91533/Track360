@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import '../api/track360_api.dart';
@@ -235,11 +236,11 @@ class SpaceRoomPage extends StatefulWidget {
 class _SpaceRoomPageState extends State<SpaceRoomPage> {
   final api = Track360Api.instance;
   final input = TextEditingController();
-  List<dynamic> posts = []; bool busy = false; String invite = '';
+  List<dynamic> posts = []; bool busy = false; Timer? refreshTimer;
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() { super.initState(); _load(); refreshTimer = Timer.periodic(const Duration(seconds: 4), (_) => _load()); }
   @override
-  void dispose() { input.dispose(); super.dispose(); }
+  void dispose() { refreshTimer?.cancel(); input.dispose(); super.dispose(); }
   Future<void> _load() async { try { final x = await api.getLiveSpacePosts(widget.id); if (mounted) setState(() => posts = x); } catch (_) {} }
   Future<void> _send() async { final body = input.text.trim(); if (body.isEmpty || busy) return; setState(() => busy = true); try { await api.addLiveSpacePost(widget.id, body); input.clear(); await _load(); } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()))); } finally { if (mounted) setState(() => busy = false); } }
   @override
@@ -266,7 +267,7 @@ class CircleRoomPage extends StatefulWidget {
 }
 class _CircleRoomPageState extends State<CircleRoomPage> {
   final api = Track360Api.instance;
-  List<dynamic> locations = []; bool busy = false; String status = '';
+  List<dynamic> locations = []; bool busy = false; String status = ''; Timer? refreshTimer;
   Future<void> _load() async { try { final x = await api.getCircleLocations(widget.id); if (mounted) setState(() { locations = x; status = ''; }); } catch (e) { if (mounted) setState(() => status = e.toString()); } }
   Future<void> _share() async {
     setState(() => busy = true);
@@ -282,7 +283,9 @@ class _CircleRoomPageState extends State<CircleRoomPage> {
     finally { if (mounted) setState(() => busy = false); }
   }
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() { super.initState(); _load(); refreshTimer = Timer.periodic(const Duration(seconds: 8), (_) => _load()); }
+  @override
+  void dispose() { refreshTimer?.cancel(); super.dispose(); }
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(widget.name), actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
@@ -310,7 +313,7 @@ class BoardRoomPage extends StatefulWidget {
 }
 class _BoardRoomPageState extends State<BoardRoomPage> {
   final api = Track360Api.instance;
-  List<dynamic> items = []; bool busy = false;
+  List<dynamic> items = []; bool busy = false; Timer? refreshTimer;
   Future<void> _load() async { try { final x = await api.getBoardItems(widget.id); if (mounted) setState(() => items = x); } catch (_) {} }
   Future<void> _add(String kind) async {
     final controller = TextEditingController();
@@ -324,7 +327,9 @@ class _BoardRoomPageState extends State<BoardRoomPage> {
     try { await api.addBoardItem(widget.id, kind, {'text': text}); await _load(); } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()))); }
   }
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() { super.initState(); _load(); refreshTimer = Timer.periodic(const Duration(seconds: 5), (_) => _load()); }
+  @override
+  void dispose() { refreshTimer?.cancel(); super.dispose(); }
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(widget.title), actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
