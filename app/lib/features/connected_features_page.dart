@@ -320,30 +320,6 @@ class _ConnectedFeaturesPageState extends State<ConnectedFeaturesPage> {
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => SharedLiveMapPage(shareId: id),
                 ))),
-              if (accepted && !revoked) ...[
-                IconButton(
-                  icon: const Icon(Icons.call, color: Colors.green),
-                  tooltip: 'Voice call',
-                  onPressed: () {
-                    final ownerId = int.tryParse(item['owner'].toString());
-                    final viewerId = int.tryParse(item['viewer'].toString());
-                    final peerId = isIncoming ? ownerId : viewerId;
-                    final peerName = isIncoming ? owner.toString() : invited.toString();
-                    if (peerId != null) _startCall(peerId, peerName);
-                  },
-                ),
-                IconButton(
-                  icon: const Icon(Icons.videocam, color: Colors.blue),
-                  tooltip: 'Video call',
-                  onPressed: () {
-                    final ownerId = int.tryParse(item['owner'].toString());
-                    final viewerId = int.tryParse(item['viewer'].toString());
-                    final peerId = isIncoming ? ownerId : viewerId;
-                    final peerName = isIncoming ? owner.toString() : invited.toString();
-                    if (peerId != null) _startCall(peerId, peerName, video: true);
-                  },
-                ),
-              ],
               if (!isIncoming && !revoked) IconButton(icon: const Icon(Icons.block), tooltip: 'Revoke sharing',
                 onPressed: () async { await _run(() => api.revokeShare(id), 'Sharing revoked.'); await _refresh(); }),
             ]),
