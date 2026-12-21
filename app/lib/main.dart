@@ -119,6 +119,7 @@ class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
   bool updateChecking = false;
   bool updateAvailable = false;
   bool updateDialogShown = false;
+  bool updateInstallHandedOff = false;
   bool updateDownloading = false;
   double updateProgress = 0;
   String latestVersion = '';
@@ -147,43 +148,31 @@ class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
   }
 
   Future<void> _reconcileInstalledUpdate() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android || !updateInstallHandedOff) return;
+    // Android returns to the app whether the user installed or cancelled.
+    // Drop the old APK path so the UI never keeps saying "Tap to install".
+    updateInstallHandedOff = false;
     try {
+      await Future<void>.delayed(const Duration(milliseconds: 900));
       final info = await PackageInfo.fromPlatform();
-      final installedVersion = info.version;
-      final installedBuild = int.tryParse(info.buildNumber) ?? 0;
-      final installedFile = downloadedApkPath;
-      final updateIsInstalled = latestVersion.isNotEmpty &&
-          !_isVersionNewer(latestVersion, installedVersion);
-      if (updateIsInstalled) {
-        if (installedFile.isNotEmpty) {
-          try { await File(installedFile).delete(); } catch (_) {}
-        }
-        if (!mounted) return;
-        setState(() {
-          downloadedApkPath = '';
-          updateAvailable = false;
-          updateDownloading = false;
-          updateProgress = 0;
-          updateDialogShown = false;
-        });
-        return;
+      if (!mounted) return;
+      final file = downloadedApkPath;
+      if (file.isNotEmpty) {
+        try { await File(file).delete(); } catch (_) {}
       }
-
-      // Returning from Android's package installer means the install either
-      // completed or was cancelled. Never keep a stale "Tap to install" path.
-      if (installedFile.isNotEmpty && mounted) {
-        setState(() {
-          downloadedApkPath = '';
-          updateDialogShown = false;
-          updateAvailable = true;
-        });
-      }
-      // Keep the installed build value read above to force a fresh package
-      // metadata read after installer hand-off on devices with delayed refresh.
-      if (installedBuild < 0) return;
+      setState(() {
+        downloadedApkPath = '';
+        updateDialogShown = true; // Don't automatically download again after installer returns.
+        updateDownloading = false;
+        updateProgress = 0;
+      });
+      // Always compare against the release currently published by GitHub.
+      await _checkForUpdates(showWhenCurrent: false);
+      // If installation succeeded, the freshly read installed version matches
+      // the release and updateAvailable becomes false. If cancelled, it stays true.
+      if (info.version.isEmpty) return;
     } catch (_) {
-      // Update reconciliation is best-effort and must not interrupt the app.
+      // Update reconciliation must never interrupt the app.
     }
   }
 
@@ -402,6 +391,7 @@ class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
           FilledButton.icon(
             onPressed: () async {
               Navigator.pop(dialogContext);
+              updateInstallHandedOff = true;
               await OpenFilex.open(
                 downloadedApkPath,
                 type: 'application/vnd.android.package-archive',
