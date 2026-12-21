@@ -39,7 +39,7 @@ class _ReelsPageState extends State<ReelsPage> {
       // Internet Archive provides an open metadata API. Only openly licensed
       // videos are shown; this is not a scraper for Instagram or YouTube.
       final searchUri = Uri.https('archive.org', '/advancedsearch.php', {
-        'q': 'mediatype:movies AND (subject:"Indian comedy" OR subject:"Hindi comedy" OR subject:"Bhojpuri comedy" OR title:"Indian comedy")',
+        'q': 'mediatype:movies AND (subject:"Indian comedy" OR subject:"Hindi comedy" OR subject:"Bhojpuri comedy" OR subject:"Punjabi comedy" OR subject:"Tamil comedy" OR subject:"Telugu comedy" OR subject:"Malayalam comedy" OR subject:"Kannada comedy" OR subject:"Bengali comedy" OR title:"Indian comedy")',
         'fl[]': 'identifier,title',
         'rows': '30',
         'page': '1',
