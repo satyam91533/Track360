@@ -108,6 +108,72 @@ class Track360Api {
     await signIn(username, password);
   }
 
+
+  Future<Map<String, dynamic>> getMyProfile() => _request('GET', 'profile/');
+  Future<Map<String, dynamic>> updateMyProfile({String? displayName, bool? phoneVisibleToFriends}) =>
+      _request('PATCH', 'profile/', body: {
+        if (displayName != null) 'display_name': displayName,
+        if (phoneVisibleToFriends != null) 'phone_visible_to_friends': phoneVisibleToFriends,
+      });
+
+  Future<void> signInWithFirebasePhoneToken(String idToken) async {
+    final result = await _request('POST', 'auth/phone/', body: {'id_token': idToken}, auth: false);
+    final access = result['access'] as String?;
+    final refresh = result['refresh'] as String?;
+    if (access == null || refresh == null) {
+      throw Exception('The server did not return valid phone login credentials.');
+    }
+    await _storage.write(key: _tokenKey, value: access);
+    await _storage.write(key: _refreshKey, value: refresh);
+  }
+
+  Future<List<dynamic>> getLiveSpaces() async => (await _request('GET', 'spaces/'))['items'] as List<dynamic>;
+  Future<Map<String, dynamic>> createLiveSpace(String name, {int durationHours = 4}) =>
+      _request('POST', 'spaces/', body: {'name': name, 'duration_hours': durationHours});
+  Future<void> joinLiveSpace(String inviteCode) async =>
+      _request('POST', 'spaces/join/', body: {'invite_code': inviteCode});
+  Future<List<dynamic>> getLiveSpacePosts(int id) async =>
+      (await _request('GET', 'spaces/$id/posts/'))['items'] as List<dynamic>;
+  Future<void> addLiveSpacePost(int id, String body, {String type = 'message'}) async =>
+      _request('POST', 'spaces/$id/posts/', body: {'body': body, 'post_type': type});
+
+  Future<List<dynamic>> getLiveCircles() async => (await _request('GET', 'circles/'))['items'] as List<dynamic>;
+  Future<Map<String, dynamic>> createLiveCircle(String name, {int durationHours = 2}) =>
+      _request('POST', 'circles/', body: {'name': name, 'duration_hours': durationHours});
+  Future<void> joinLiveCircle(String inviteCode) async =>
+      _request('POST', 'circles/join/', body: {'invite_code': inviteCode});
+  Future<List<dynamic>> getCircleLocations(int id) async =>
+      (await _request('GET', 'circles/$id/locations/'))['items'] as List<dynamic>;
+  Future<void> updateCircleLocation(int id, double latitude, double longitude, {double? accuracy}) async =>
+      _request('POST', 'circles/$id/locations/', body: {
+        'latitude': latitude, 'longitude': longitude, 'accuracy_m': accuracy,
+      });
+
+  Future<List<dynamic>> getTogetherBoards() async => (await _request('GET', 'boards/'))['items'] as List<dynamic>;
+  Future<Map<String, dynamic>> createTogetherBoard(String title) =>
+      _request('POST', 'boards/', body: {'title': title});
+  Future<void> joinTogetherBoard(String inviteCode) async =>
+      _request('POST', 'boards/join/', body: {'invite_code': inviteCode});
+  Future<List<dynamic>> getBoardItems(int id) async =>
+      (await _request('GET', 'boards/$id/items/'))['items'] as List<dynamic>;
+  Future<void> addBoardItem(int id, String kind, Map<String, dynamic> content) async =>
+      _request('POST', 'boards/$id/items/', body: {'kind': kind, 'content': content});
+  Future<void> updateBoardItem(int boardId, int itemId, {bool? completed, Map<String, dynamic>? content}) async =>
+      _request('PATCH', 'boards/$boardId/items/$itemId/', body: {
+        if (completed != null) 'completed': completed,
+        if (content != null) 'content': content,
+      });
+
+  Future<List<dynamic>> getTimeCapsules() async => (await _request('GET', 'capsules/'))['items'] as List<dynamic>;
+  Future<Map<String, dynamic>> createTimeCapsule({
+    required String title, required String message, required DateTime unlockAt,
+    String attachmentUrl = '', List<String> recipientUsernames = const [],
+  }) => _request('POST', 'capsules/', body: {
+    'title': title, 'message': message, 'unlock_at': unlockAt.toUtc().toIso8601String(),
+    'attachment_url': attachmentUrl, 'recipient_usernames': recipientUsernames,
+  });
+  Future<Map<String, dynamic>> openTimeCapsule(int id) => _request('POST', 'capsules/$id/open/');
+
   Future<void> registerPushToken(String token, {String platform = 'android'}) async {
     await _request('POST', 'notifications/device/', body: {'token': token, 'platform': platform});
   }

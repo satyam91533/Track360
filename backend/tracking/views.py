@@ -13,6 +13,7 @@ from .serializers import RegisterSerializer
 from .models import Trip, RoutePoint, LocationShare, Geofence, LocationPing, CallInvitation, CallSignal, FCMDevice
 from .alert_service import evaluate_location
 from .fcm import send_user_notification
+from .privacy import public_user_label
 from .serializers import TripSerializer, RoutePointSerializer, LocationShareSerializer, GeofenceSerializer, LocationPingSerializer
 
 User = get_user_model()
@@ -176,9 +177,9 @@ def call_invitations(request):
             "id": call.id,
             "room_id": str(call.room_id),
             "caller_id": call.caller_id,
-            "caller_username": call.caller.username,
+            "caller_username": public_user_label(call.caller, viewer=request.user),
             "callee_id": call.callee_id,
-            "callee_username": call.callee.username,
+            "callee_username": public_user_label(call.callee, viewer=request.user),
             "status": call.status,
             "call_type": call.call_type,
             "expires_at": call.expires_at,
@@ -215,7 +216,7 @@ def call_invitations(request):
         caller=request.user, callee=peer, call_type=call_type, expires_at=now + timedelta(seconds=60)
     )
     send_user_notification(
-        peer, f"Incoming {call_type} call from {request.user.username}", "Open Track360 to answer the call.",
+        peer, f"Incoming {call_type} call from {public_user_label(request.user, viewer=peer)}", "Open Track360 to answer the call.",
         {"type": "incoming_call", "invitation_id": invitation.id, "room_id": str(invitation.room_id), "call_type": call_type},
     )
     return Response({
@@ -328,7 +329,7 @@ def chat_contacts(request):
             Q(sender=request.user, recipient=peer) | Q(sender=peer, recipient=request.user)
         ).order_by("-created_at").first()
         peers[peer.id] = {
-            "id": peer.id, "username": peer.username,
+            "id": peer.id, "username": public_user_label(peer, viewer=request.user),
             "online": bool(presence and presence.last_seen >= now - timedelta(minutes=2)),
             "typing": bool(presence and presence.typing_to_id == request.user.id and presence.typing_at and presence.typing_at >= now - timedelta(seconds=8)),
             "last_seen": presence.last_seen if presence else None,
@@ -363,7 +364,7 @@ def chat_messages(request):
         except User.DoesNotExist:
             return Response({"detail": "Friend not found."}, status=404)
         msg = ChatMessage.objects.create(sender=request.user, recipient=recipient, body=body)
-        send_user_notification(recipient, f"New message from {request.user.username}", body[:120], {
+        send_user_notification(recipient, f"New message from {public_user_label(request.user, viewer=recipient)}", body[:120], {
             "type": "chat_message", "sender_id": request.user.id, "message_id": msg.id,
         })
         return Response({

@@ -177,3 +177,98 @@ class ChatMessage(models.Model):
     class Meta:
         ordering = ["created_at"]
         indexes = [models.Index(fields=["sender", "recipient", "created_at"]), models.Index(fields=["recipient", "sender", "created_at"])]
+
+class LiveCircle(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="owned_live_circles")
+    name = models.CharField(max_length=80)
+    invite_code = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    members = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="live_circles", blank=True)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class CircleLocation(models.Model):
+    circle = models.ForeignKey(LiveCircle, on_delete=models.CASCADE, related_name="locations")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="circle_locations")
+    latitude = models.FloatField()
+    longitude = models.FloatField()
+    accuracy_m = models.FloatField(null=True, blank=True)
+    recorded_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["circle", "user"], name="uniq_circle_user_location")]
+
+
+class LiveSpace(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="owned_live_spaces")
+    name = models.CharField(max_length=80)
+    invite_code = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    members = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="live_spaces", blank=True)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class SpacePost(models.Model):
+    space = models.ForeignKey(LiveSpace, on_delete=models.CASCADE, related_name="posts")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="space_posts")
+    body = models.TextField(max_length=3000)
+    post_type = models.CharField(max_length=12, choices=[("message", "Message"), ("activity", "Activity")], default="message")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+
+class TogetherBoard(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="owned_together_boards")
+    title = models.CharField(max_length=100)
+    invite_code = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    members = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="together_boards", blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class BoardItem(models.Model):
+    KINDS = [("note", "Note"), ("task", "Task"), ("drawing", "Drawing"), ("link", "Link")]
+    board = models.ForeignKey(TogetherBoard, on_delete=models.CASCADE, related_name="items")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="board_items")
+    kind = models.CharField(max_length=12, choices=KINDS, default="note")
+    content = models.JSONField(default=dict)
+    completed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+
+class TimeCapsule(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="created_time_capsules")
+    recipients = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="received_time_capsules", blank=True)
+    title = models.CharField(max_length=100)
+    message = models.TextField(max_length=5000, blank=True)
+    attachment_url = models.URLField(max_length=1000, blank=True)
+    unlock_at = models.DateTimeField()
+    opened_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["unlock_at"]
+
+class PhoneIdentity(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="phone_identity")
+    phone_number = models.CharField(max_length=16, unique=True)
+    display_name = models.CharField(max_length=40, blank=True)
+    phone_visible_to_friends = models.BooleanField(default=False)
+    verified_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return self.phone_number
