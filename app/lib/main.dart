@@ -1081,7 +1081,7 @@ class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
       onTap: onTap,
     ),
   );
-
+}
 
 class AboutDeveloperPage extends StatelessWidget {
   const AboutDeveloperPage({super.key});
