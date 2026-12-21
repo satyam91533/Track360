@@ -140,7 +140,51 @@ class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     CallCoordinator.instance.onLifecycle(state);
-    if (state == AppLifecycleState.resumed) _sendPresenceHeartbeat();
+    if (state == AppLifecycleState.resumed) {
+      _sendPresenceHeartbeat();
+      unawaited(_reconcileInstalledUpdate());
+    }
+  }
+
+  Future<void> _reconcileInstalledUpdate() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final info = await PackageInfo.fromPlatform();
+      final installedVersion = info.version;
+      final installedBuild = int.tryParse(info.buildNumber) ?? 0;
+      final installedFile = downloadedApkPath;
+      final updateIsInstalled = latestVersion.isNotEmpty &&
+          !_isVersionNewer(latestVersion, installedVersion);
+      if (updateIsInstalled) {
+        if (installedFile.isNotEmpty) {
+          try { await File(installedFile).delete(); } catch (_) {}
+        }
+        if (!mounted) return;
+        setState(() {
+          downloadedApkPath = '';
+          updateAvailable = false;
+          updateDownloading = false;
+          updateProgress = 0;
+          updateDialogShown = false;
+        });
+        return;
+      }
+
+      // Returning from Android's package installer means the install either
+      // completed or was cancelled. Never keep a stale "Tap to install" path.
+      if (installedFile.isNotEmpty && mounted) {
+        setState(() {
+          downloadedApkPath = '';
+          updateDialogShown = false;
+          updateAvailable = true;
+        });
+      }
+      // Keep the installed build value read above to force a fresh package
+      // metadata read after installer hand-off on devices with delayed refresh.
+      if (installedBuild < 0) return;
+    } catch (_) {
+      // Update reconciliation is best-effort and must not interrupt the app.
+    }
   }
 
   Future<void> _sendPresenceHeartbeat() async {
