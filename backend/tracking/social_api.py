@@ -61,7 +61,7 @@ def live_space_posts(request, space_id):
     if not body or len(body) > 3000 or post_type not in ("message", "activity"):
         return Response({"detail": "Enter a valid message or activity."}, status=400)
     post = SpacePost.objects.create(space=space, author=request.user, body=body, post_type=post_type)
-    return Response({"id": post.id, "author": request.user.username, "author_id": request.user.id,
+    return Response({"id": post.id, "author": public_user_label(request.user, viewer=request.user), "author_id": request.user.id,
                      "body": post.body, "post_type": post.post_type, "created_at": post.created_at}, status=201)
 
 
