@@ -5,6 +5,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from .models import LiveCircle, CircleLocation, LiveSpace, SpacePost, TogetherBoard, BoardItem, TimeCapsule
+from .privacy import public_user_label
 
 User = get_user_model()
 
@@ -53,7 +54,7 @@ def live_space_posts(request, space_id):
         return Response({"detail": "You are not a member of this active space."}, status=403)
     if request.method == "GET":
         posts = space.posts.select_related("author").all()[:200]
-        return Response([{"id": p.id, "author": p.author.username, "author_id": p.author_id,
+        return Response([{"id": p.id, "author": public_user_label(p.author, viewer=request.user), "author_id": p.author_id,
                           "body": p.body, "post_type": p.post_type, "created_at": p.created_at} for p in posts])
     body = str(request.data.get("body", "")).strip()
     post_type = request.data.get("post_type", "message")
@@ -115,7 +116,7 @@ def circle_locations(request, circle_id):
         })
         return Response({"updated": True})
     rows = circle.locations.select_related("user").filter(recorded_at__gte=timezone.now()-timedelta(minutes=10))
-    return Response([{"user": x.user.username, "user_id": x.user_id, "latitude": x.latitude,
+    return Response([{"user": public_user_label(x.user, viewer=request.user), "user_id": x.user_id, "latitude": x.latitude,
                       "longitude": x.longitude, "accuracy_m": x.accuracy_m, "recorded_at": x.recorded_at}
                      for x in rows])
 
@@ -155,7 +156,7 @@ def board_items(request, board_id):
         return Response({"detail": "You are not a member of this board."}, status=403)
     if request.method == "GET":
         rows = board.items.select_related("author").all()[:300]
-        return Response([{"id": x.id, "author": x.author.username, "kind": x.kind,
+        return Response([{"id": x.id, "author": public_user_label(x.author, viewer=request.user), "kind": x.kind,
                           "content": x.content, "completed": x.completed, "created_at": x.created_at,
                           "updated_at": x.updated_at} for x in rows])
     kind = request.data.get("kind", "note")
@@ -165,7 +166,7 @@ def board_items(request, board_id):
     if len(str(content)) > 12000:
         return Response({"detail": "Board item is too large."}, status=400)
     item = BoardItem.objects.create(board=board, author=request.user, kind=kind, content=content)
-    return Response({"id": item.id, "author": request.user.username, "kind": item.kind,
+    return Response({"id": item.id, "author": public_user_label(request.user, viewer=request.user), "kind": item.kind,
                      "content": item.content, "completed": item.completed, "created_at": item.created_at}, status=201)
 
 
