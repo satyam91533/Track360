@@ -22,7 +22,7 @@ class LocationShareSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = LocationShare
-        fields = ["id", "viewer", "viewer_username", "owner_username", "invited_username",
+        fields = ["id", "owner", "viewer", "viewer_username", "owner_username", "invited_username",
                   "accepted_at", "expires_at", "revoked_at", "created_at"]
         read_only_fields = ["id", "owner", "viewer", "owner_username", "invited_username",
                             "accepted_at", "revoked_at", "created_at"]
