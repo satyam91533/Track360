@@ -18,6 +18,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'features/connected_features_page.dart';
 import 'features/chat_page.dart';
+import 'features/profile_page.dart';
 import 'features/social_suite_page.dart';
 import 'features/call_coordinator.dart';
 import 'features/google_maps_page.dart';
@@ -1008,6 +1009,10 @@ class _TrackHomeState extends State<TrackHome> with WidgetsBindingObserver {
       const SizedBox(height: 4),
       Text('Your tools and app preferences.', style: TextStyle(color: Colors.blueGrey.shade600)),
       const SizedBox(height: 20),
+      _moreSection('ACCOUNT', [
+        _moreTile(Icons.account_circle_rounded, 'My Profile', 'View your username, email and account details',
+          () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfilePage()))),
+      ]),
       _moreSection('SOCIAL', [
         _moreTile(Icons.hub_rounded, 'Social Studio', 'Spaces, circles, shared boards and capsules',
           () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SocialSuitePage()))),
