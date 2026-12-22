@@ -32,6 +32,7 @@ class _VideoCallPageState extends State<VideoCallPage> with WidgetsBindingObserv
   bool disposing = false;
   bool localDescriptionSent = false, remoteDescriptionSet = false, sendingCandidates = false;
   bool hasVideo = false, turnConfigured = false, switching = false;
+  bool frontCamera = true;
   String status = 'Preparing camera and microphone…';
   int cursor = 0;
   int failures = 0;
@@ -164,12 +165,13 @@ class _VideoCallPageState extends State<VideoCallPage> with WidgetsBindingObserv
           unawaited(_finish('The call has ended.', notifyServer: false));
           return;
         }
-        failures = 0;
         for (final signal in (result['signals'] as List).whereType<Map>()) {
           if (closed) return;
           await _handleSignal(signal);
           cursor = (signal['id'] as num).toInt();
         }
+        // Reset only after the entire batch is handled successfully.
+        failures = 0;
       } catch (_) {
         if (closed) return;
         if (++failures >= 3) {
@@ -187,11 +189,12 @@ class _VideoCallPageState extends State<VideoCallPage> with WidgetsBindingObserv
       if (!remoteDescriptionSet) {
         await pc!.setRemoteDescription(RTCSessionDescription(signal['sdp'] as String, type as String));
         remoteDescriptionSet = true;
-        for (final candidate in remoteCandidates) {
-          if (closed) return;
-          await pc!.addCandidate(candidate);
-        }
-        remoteCandidates.clear();
+      }
+      // A previous attempt may have set the description but failed while
+      // processing queued ICE candidates. Retry only the remaining candidates.
+      while (!closed && remoteCandidates.isNotEmpty) {
+        await pc!.addCandidate(remoteCandidates.first);
+        remoteCandidates.removeAt(0);
       }
       if (type == 'offer' && !localDescriptionSent && !closed) {
         final answer = await pc!.createAnswer();
@@ -228,9 +231,18 @@ class _VideoCallPageState extends State<VideoCallPage> with WidgetsBindingObserv
     final tracks = local!.getVideoTracks();
     if (tracks.isEmpty) return;
     setState(() => switching = true);
-    try { await Helper.switchCamera(tracks.first); }
-    catch (_) { if (!closed) _update('Could not switch camera.'); }
-    finally { if (mounted && !closed) setState(() => switching = false); }
+    try {
+      await Helper.switchCamera(tracks.first);
+      if (mounted && !closed) setState(() => frontCamera = !frontCamera);
+    } catch (_) {
+      if (mounted && !closed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not switch camera.')),
+        );
+      }
+    } finally {
+      if (mounted && !closed) setState(() => switching = false);
+    }
   }
 
   Future<void> _releaseMedia() async {
@@ -306,7 +318,7 @@ class _VideoCallPageState extends State<VideoCallPage> with WidgetsBindingObserv
               child: ClipRRect(borderRadius: BorderRadius.circular(16),
                 child: ColoredBox(color: const Color(0xFF26364D), child: cameraOff
                   ? const Icon(Icons.videocam_off, color: Colors.white)
-                  : RTCVideoView(localRenderer, mirror: true, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)))),
+                  : RTCVideoView(localRenderer, mirror: frontCamera, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)))),
           Positioned(left: 12, right: 12, bottom: 16, child: DecoratedBox(
             decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
             child: Padding(padding: const EdgeInsets.all(12),
