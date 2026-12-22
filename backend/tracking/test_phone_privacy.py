@@ -39,4 +39,5 @@ class PhoneNumberPrivacyTests(APITestCase):
         self.assertEqual(saved.status_code, 200)
         self.assertEqual(saved.data["public_label"], "My public name")
         self.assertFalse(saved.data["phone_visible_to_friends"])
-        self.assertEqual(saved.data["phone_number"], "+919876543210")
+        self.assertNotIn("phone_number", saved.data)
+        self.assertEqual(saved.data["username"], self.friend.username)
